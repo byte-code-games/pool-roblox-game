@@ -75,7 +75,7 @@ function RareController.Start()
 		label.Font = Enum.Font.FredokaOne
 		label.TextScaled = true
 		label.TextColor3 = color
-		label.TextStrokeTransparency = 0
+		label.TextStrokeTransparency = 1 -- v0.17.2: sem contorno preto
 		label.Text = kind.Name
 		label.Parent = gui
 

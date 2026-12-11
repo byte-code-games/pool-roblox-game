@@ -62,12 +62,12 @@ local function reveal(): (string, string) -> ()
 	local scale = Instance.new("UIScale")
 	scale.Parent = card
 	local heading = UI.outlined(card, UDim2.new(1, 0, 0, 40), UDim2.fromOffset(0, -22), 30)
-	UI.fitText(heading, 20)
+	UI.fitText(heading, 11)
 	local _, show = StatueModels.viewport(card, UDim2.new(1, -30, 0, 200), UDim2.fromOffset(15, 20))
 	local name = UI.label(card, UDim2.new(1, -20, 0, 30), UDim2.fromOffset(10, 222), 24, C.ink, UI.Title)
-	UI.fitText(name, 16)
+	UI.fitText(name, 11)
 	local rarity = UI.label(card, UDim2.new(1, -20, 0, 24), UDim2.fromOffset(10, 256), 16, C.muted)
-	UI.fitText(rarity, 12)
+	UI.fitText(rarity, 11)
 	local shown = 0
 	return function(title: string, key: string)
 		local _, rarityName = Rules.Statues.parse(key)
@@ -78,7 +78,7 @@ local function reveal(): (string, string) -> ()
 		show(StatueModels.create(key, holder))
 		name.Text = StatueModels.title(key)
 		rarity.Text = rarityName
-		rarity.TextColor3 = StatueModels.RarityColors[rarityName] or C.muted
+		rarity.TextColor3 = UI.Rarity[rarityName] or C.muted
 		scale.Scale = 0.3
 		card.Visible = true
 		UI.tween(scale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
@@ -92,23 +92,23 @@ end
 
 local function inventoryPage(page: Frame): (any) -> ()
 	local grid = UI.scroll(page, UDim2.new(1, -226, 1, -50), UDim2.new(), UDim2.fromOffset(104, 132))
-	local empty = UI.label(page, UDim2.new(1, -240, 0, 60), UDim2.fromOffset(6, 60), 17, C.muted)
+	local empty = UI.label(page, UDim2.new(1, -240, 0, 60), UDim2.fromOffset(6, 60), 18, C.muted)
 	empty.TextWrapped = true
 	empty.Text = "Você ainda não tem estátuas. Limpe a piscina para ganhar uma!"
 
-	local info = UI.label(page, UDim2.fromOffset(130, 40), UDim2.new(0, 4, 1, -42), 17, C.ink, UI.Title)
+	local info = UI.label(page, UDim2.fromOffset(130, 40), UDim2.new(0, 4, 1, -42), 18, C.ink, UI.Title)
 	info.TextXAlignment = Enum.TextXAlignment.Left
-	UI.fitText(info, 13)
+	UI.fitText(info, 11)
 
 	local side = UI.frame(page, UDim2.new(0, 216, 1, 0), UDim2.new(1, -216, 0, 0), C.card, 16)
 	local _, show = StatueModels.viewport(side, UDim2.new(1, -20, 0, 100), UDim2.fromOffset(10, 4))
 	local name = UI.label(side, UDim2.new(1, -12, 0, 22), UDim2.fromOffset(6, 106), 18, C.ink, UI.Title)
-	UI.fitText(name, 12)
+	UI.fitText(name, 11)
 	local rarity = UI.label(side, UDim2.new(1, -12, 0, 16), UDim2.fromOffset(6, 128), 13, C.muted)
-	UI.fitText(rarity, 10)
+	UI.fitText(rarity, 11)
 	local bonus = UI.label(side, UDim2.new(1, -16, 0, 40), UDim2.fromOffset(8, 146), 13, C.ink)
 	bonus.TextWrapped = true
-	UI.fitText(bonus, 10)
+	UI.fitText(bonus, 11)
 	local count = UI.label(side, UDim2.new(1, -16, 0, 20), UDim2.fromOffset(8, 186), 13, C.muted)
 	UI.fitText(count, 11)
 
@@ -116,7 +116,7 @@ local function inventoryPage(page: Frame): (any) -> ()
 	local selected: string? = nil
 	local shownKey: string? = nil
 
-	local place = UI.button(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -84), C.green, function()
+	local place = UI.smallButton(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -84), C.green, function()
 		if not selected then
 			return
 		end
@@ -129,15 +129,15 @@ local function inventoryPage(page: Frame): (any) -> ()
 		end
 	end)
 	place.Text = "Colocar no pedestal"
-	place.TextSize = 15
+	place.TextSize = 16
 	UI.fitText(place, 11)
-	local fuse = UI.button(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -42), C.gold, function()
+	local fuse = UI.smallButton(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -42), C.gold, function()
 		if selected then
 			UI.flash(fuse)
 			Net.FireServer("FuseStatue", selected)
 		end
 	end)
-	fuse.TextSize = 15
+	fuse.TextSize = 16
 	UI.fitText(fuse, 11)
 
 	local function renderSide()
@@ -155,7 +155,7 @@ local function inventoryPage(page: Frame): (any) -> ()
 		end
 		name.Text = StatueModels.title(key)
 		rarity.Text = rarityName
-		rarity.TextColor3 = StatueModels.RarityColors[rarityName] or C.muted
+		rarity.TextColor3 = UI.Rarity[rarityName] or C.muted
 		bonus.Text = buffText(key) .. "\n(só vale no pedestal)"
 		count.Text = string.format("Você tem x%d", n)
 
@@ -165,12 +165,12 @@ local function inventoryPage(page: Frame): (any) -> ()
 				free = true
 			end
 		end
-		place.BackgroundColor3 = if free then C.green else C.gray
+		UI.setAfford(place, free, C.green)
 		local nextGrade = Game.Statues.Grades[grade + 2]
 		fuse.Visible = nextGrade ~= nil
 		if nextGrade then
 			fuse.Text = string.format("Fundir %d/%d → %s", math.min(n, Game.Statues.FuseCount), Game.Statues.FuseCount, nextGrade.Name)
-			fuse.BackgroundColor3 = if n >= Game.Statues.FuseCount then C.gold else C.gray
+			UI.setAfford(fuse, n >= Game.Statues.FuseCount, C.gold)
 		end
 	end
 
@@ -221,11 +221,11 @@ local function inventoryPage(page: Frame): (any) -> ()
 			local holder = Instance.new("Model")
 			showCard(StatueModels.create(key, holder))
 			local title = UI.label(card, UDim2.new(1, -6, 0, 28), UDim2.fromOffset(3, 84), 12,
-				StatueModels.RarityColors[rarityName] or C.ink, UI.Title)
+				UI.Rarity[rarityName] or C.ink, UI.Title)
 			title.TextWrapped = true
-			UI.fitText(title, 9)
+			UI.fitText(title, 11)
 			title.Text = StatueModels.title(key)
-			UI.label(card, UDim2.new(1, -6, 0, 16), UDim2.fromOffset(3, 114), 12, C.muted).Text = "x" .. n
+			UI.label(card, UDim2.new(1, -6, 0, 16), UDim2.fromOffset(3, 114), 13, C.muted).Text = "x" .. n
 			table.insert(cards, card)
 		end
 	end
@@ -258,7 +258,7 @@ local function pedestalsPage(page: Frame): (any) -> ()
 		local _, show = StatueModels.viewport(row, UDim2.fromOffset(90, 88), UDim2.fromOffset(44, 4))
 		local name = UI.label(row, UDim2.new(1, -260, 0, 24), UDim2.fromOffset(142, 14), 18, C.ink, UI.Title)
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		UI.fitText(name, 13)
+		UI.fitText(name, 11)
 		local effect = UI.label(row, UDim2.new(1, -260, 0, 40), UDim2.fromOffset(142, 42), 13, C.muted)
 		effect.TextXAlignment = Enum.TextXAlignment.Left
 		effect.TextWrapped = true
@@ -268,7 +268,7 @@ local function pedestalsPage(page: Frame): (any) -> ()
 		end)
 		take.Text = "Tirar"
 		take.TextSize = 16
-		UI.fitText(take, 12)
+		UI.fitText(take, 11)
 		table.insert(rows, { frame = row, view = show, name = name, effect = effect, take = take })
 	end
 	local shown: { string? } = {}
@@ -320,14 +320,14 @@ local function fusePage(page: Frame): (any) -> ()
 				frame.LayoutOrder = i
 				local label = UI.label(frame, UDim2.new(1, -180, 0, 24), UDim2.fromOffset(12, 16), 16, C.ink, UI.Title)
 				label.TextXAlignment = Enum.TextXAlignment.Left
-				UI.fitText(label, 12)
+				UI.fitText(label, 11)
 				local button = UI.button(frame, UDim2.fromOffset(150, 40), UDim2.new(1, -162, 0, 8), C.gold, function()
 					UI.flash(button)
 					Net.FireServer("FuseStatue", key)
 				end)
 				button.Text = "Fundir"
 				button.TextSize = 16
-				UI.fitText(button, 12)
+				UI.fitText(button, 11)
 				row = { frame = frame, label = label, button = button }
 				rows[key] = row
 			end
@@ -345,7 +345,7 @@ local function fusePage(page: Frame): (any) -> ()
 end
 
 local function statueWindow()
-	local window = UI.modal("Estátuas", "Estátuas", 640, 480, C.gold, "statue")
+	local window = UI.modal("Estátuas", "Estátuas", 640, 480, UI.Accent.Statues, "statue")
 	local notify = UI.menuButton(4, "statue", "Jardim", C.gold, window.toggle)
 	local body = window.body
 
@@ -355,10 +355,10 @@ local function statueWindow()
 	end)
 	UI.attachIcon(go, "statue", 20, C.white, C.green)
 	go.Text = "Ir ao jardim"
-	go.TextSize = 15
-	UI.fitText(go, 12)
+	go.TextSize = 16
+	UI.fitText(go, 11)
 
-	local chance = UI.label(body, UDim2.new(1, -186, 0, 44), UDim2.fromOffset(186, 2), 12, C.muted)
+	local chance = UI.label(body, UDim2.new(1, -186, 0, 44), UDim2.fromOffset(186, 2), 13, C.muted)
 	chance.TextWrapped = true
 	chance.TextXAlignment = Enum.TextXAlignment.Left
 

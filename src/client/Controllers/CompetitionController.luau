@@ -29,26 +29,20 @@ function CompetitionController.Start()
 	local gui = UI.screen("Competition")
 
 	-- anúncio no centro de baixo, acima dos botões Subir/Voltar (antes ficava no topo,
-	-- onde batia no toast do HUD); o showIfFits do painel também o esconde em tela baixa
+	-- onde batia no toast do HUD); em tela baixa o painel colapsa (ver applyCollapse)
 	local news = UI.label(gui, UDim2.new(0.8, 0, 0, 26), UDim2.new(0.5, 0, 1, -216), 18, C.white, UI.Title)
 	news.AnchorPoint = Vector2.new(0.5, 1)
-	news.TextStrokeColor3 = C.ink
-	news.TextStrokeTransparency = 0
-	UI.fitText(news, 12)
+	news.TextStrokeTransparency = 1 -- v0.17.2: sem contorno preto
+	UI.fitText(news, 11)
 
+	local detail: TextLabel -- declaração antecipada: o colapso abaixo usa `detail`
+	local places: { TextLabel } = {}
 	local panel = UI.card(gui, UDim2.fromOffset(240, 0), UDim2.new(1, -12, 0.55, 0))
 	panel.AnchorPoint = Vector2.new(1, 0.5)
-	-- em telas muito baixas (celular deitado) o cartão atrapalharia o botão de pular
-	local camera = workspace.CurrentCamera
-	if camera then
-		local function showIfFits()
-			local fits = camera.ViewportSize.Y >= 500
-			panel.Visible = fits
-			news.Visible = fits
-		end
-		showIfFits()
-		camera:GetPropertyChangedSignal("ViewportSize"):Connect(showIfFits)
-	end
+	-- v0.17.2: em telas baixas (celular deitado) o painel colapsa para título +
+	-- cronômetro + evento em vez de sumir inteiro (antes o jogador perdia a
+	-- competição sem saber por quê). O colapso é aplicado depois de `detail` e
+	-- `places` existirem, em `applyCollapse` abaixo.
 	panel.AutomaticSize = Enum.AutomaticSize.Y
 	UI.fit(panel)
 	local padding = Instance.new("UIPadding")
@@ -66,14 +60,26 @@ function CompetitionController.Start()
 	title.Text = "★ Competição"
 	UI.fitText(title, 11)
 	local timer = line(panel, 2, 20, 13, C.ink, UI.Title)
-	UI.fitText(timer, 10)
+	UI.fitText(timer, 11)
 	local event = line(panel, 3, 20, 14, C.orange, UI.Title)
 	UI.fitText(event, 11)
-	local detail = line(panel, 4, 30, 11, C.muted)
+	detail = line(panel, 4, 30, 13, C.muted)
 	detail.TextWrapped = true
-	local places = { line(panel, 5, 18, 12, C.ink), line(panel, 6, 18, 12, C.ink), line(panel, 7, 18, 12, C.ink) }
+	places = { line(panel, 5, 18, 13, C.ink), line(panel, 6, 18, 13, C.ink), line(panel, 7, 18, 13, C.ink) }
 	for _, place in places do
-		UI.fitText(place, 10)
+		UI.fitText(place, 11)
+	end
+	local camera2 = workspace.CurrentCamera
+	if camera2 then
+		local function applyCollapse()
+			local fits = camera2.ViewportSize.Y >= 500
+			detail.Visible = fits
+			for _, place in places do
+				place.Visible = fits and place.Text ~= ""
+			end
+		end
+		applyCollapse()
+		camera2:GetPropertyChangedSignal("ViewportSize"):Connect(applyCollapse)
 	end
 	local PLACE_COLORS = { C.gold, Color3.fromRGB(140, 155, 190), C.orange }
 
@@ -140,7 +146,10 @@ function CompetitionController.Start()
 		end
 		for i, label in places do
 			local entry = data.top[i]
-			label.Visible = entry ~= nil
+			-- respeita o colapso de tela baixa (applyCollapse): sem ele, o placar
+			-- reapareceria no celular deitado a cada evento
+			local fits = camera2 == nil or camera2.ViewportSize.Y >= 500
+			label.Visible = entry ~= nil and fits
 			if entry then
 				label.TextColor3 = PLACE_COLORS[i] or C.ink
 				label.Text = string.format("%dº %s — %d%%", i, entry.name, math.floor(entry.score * 100))

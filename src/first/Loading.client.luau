@@ -1,5 +1,9 @@
 --!strict
 -- Tela de carregamento animada. Roda antes de tudo (ReplicatedFirst), por isso não depende de nenhum
+-- v0.17.2: mesmo sistema visual claro do jogo (#FAFCFF, dourado único 255,200,40, texto
+-- escuro) — antes era a única tela escura (gradiente azul-marinho, título dourado sobre
+-- escuro). Os valores abaixo espelham UI.Colors/UI.Type; este script não pode exigir
+-- UI.luau porque roda antes da replicação.
 -- outro módulo — nem de Config/Game.luau: o ReplicatedStorage pode ainda não ter replicado quando
 -- este script roda, então o título é um texto fixo igual a Meta.Name (manter os dois sincronizados).
 -- Some quando o jogo carregou e o primeiro estado chegou do servidor.
@@ -19,6 +23,12 @@ local TIMEOUT = 25
 
 local player = Players.LocalPlayer
 local WHITE = Color3.new(1, 1, 1)
+local PANEL = Color3.fromRGB(250, 252, 255) -- UI.Colors.panel
+local CARD = Color3.fromRGB(228, 238, 255) -- UI.Colors.card
+local INK = Color3.fromRGB(35, 42, 74) -- UI.Colors.ink
+local GOLD = Color3.fromRGB(255, 200, 40) -- UI.Colors.gold (dourado único)
+local TEXT_SECONDARY = Color3.fromRGB(84, 98, 140) -- UI.Colors.textSecondary
+local LINE = Color3.fromRGB(205, 216, 240) -- UI.Colors.line
 local BALLS = {
 	Color3.fromRGB(255, 80, 80),
 	Color3.fromRGB(255, 200, 40),
@@ -47,13 +57,13 @@ gui.DisplayOrder = 100
 
 local root = Instance.new("CanvasGroup")
 root.Size = UDim2.fromScale(1, 1)
-root.BackgroundColor3 = WHITE
+root.BackgroundColor3 = PANEL
 root.BorderSizePixel = 0
 root.Parent = gui
 
 local gradient = Instance.new("UIGradient")
 gradient.Rotation = 90
-gradient.Color = ColorSequence.new(Color3.fromRGB(70, 185, 245), Color3.fromRGB(25, 60, 150))
+gradient.Color = ColorSequence.new(PANEL, CARD)
 gradient.Parent = root
 
 local function round(target: GuiObject)
@@ -107,35 +117,35 @@ local function label(text: string, y: number, height: number, textSize: number, 
 	t.TextScaled = scaled == true
 	t.Parent = root
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(20, 40, 100)
-	stroke.Thickness = 3
+	stroke.Color = INK
+	stroke.Thickness = 2
 	stroke.Parent = t
 	return t
 end
 
-local title = label("POOL CLEANING", 0.36, 130, 100, Color3.fromRGB(255, 205, 55), true)
+local title = label("POOL CLEANING", 0.36, 130, 100, GOLD, true)
 local pulse = Instance.new("UIScale")
 pulse.Parent = title
-label("TYCOON", 0.47, 70, 56, WHITE, true)
+label("TYCOON", 0.47, 70, 56, INK, true)
 
 local track = Instance.new("Frame")
 track.AnchorPoint = Vector2.new(0.5, 0.5)
 track.Position = UDim2.fromScale(0.5, 0.68)
 track.Size = UDim2.new(0.4, 0, 0, 18)
-track.BackgroundColor3 = Color3.fromRGB(18, 30, 80)
+track.BackgroundColor3 = LINE
 track.BorderSizePixel = 0
 track.Parent = root
 round(track)
 local fill = Instance.new("Frame")
 fill.Size = UDim2.fromScale(0.04, 1)
-fill.BackgroundColor3 = Color3.fromRGB(255, 205, 55)
+fill.BackgroundColor3 = GOLD
 fill.BorderSizePixel = 0
 fill.Parent = track
 round(fill)
 
-local status = label("Carregando o jogo...", 0.74, 28, 22, WHITE)
-local hint = label("", 0.79, 24, 16, Color3.fromRGB(215, 235, 255))
-local tip = label(TIPS[1], 0.9, 28, 18, Color3.fromRGB(215, 235, 255))
+local status = label("Carregando o jogo...", 0.74, 28, 22, INK)
+local hint = label("", 0.79, 24, 16, TEXT_SECONDARY)
+local tip = label(TIPS[1], 0.9, 28, 18, TEXT_SECONDARY)
 tip.TextWrapped = true
 
 gui.Parent = player:WaitForChild("PlayerGui")

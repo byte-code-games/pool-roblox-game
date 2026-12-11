@@ -24,15 +24,16 @@ local C = UI.Colors
 -- Ícone desenhado de cada impulso (o Config guarda emoji em `Icon`; o desenho é o
 -- mesmo, sem tocar no Game.luau).
 local BOOST_ICONS: { [string]: string } = { Coins = "coin", Turbo = "swirl", Bag = "bag", Luck = "clover" }
+local BOOST_TINTS: { [string]: Color3 } = { Coins = C.gold, Turbo = C.aqua, Bag = C.orange, Luck = C.green }
 
 -- Fileira da carteira: emblema redondo com o ícone, valor grande e o rótulo embaixo.
 -- O valor encolhe (fitText) quando o número cresce ("10.000.000" de gemas continua cabendo).
 local function walletRow(card: Frame, y: number, kind: string, color: Color3, caption: string): TextLabel
-	UI.badge(card, 36, UDim2.fromOffset(10, y + 2), color, kind)
-	local value = UI.label(card, UDim2.new(1, -64, 0, 24), UDim2.fromOffset(54, y), 20, C.ink, UI.Title)
+	UI.badge(card, 32, UDim2.fromOffset(10, y + 4), color, kind)
+	local value = UI.label(card, UDim2.new(1, -64, 0, 24), UDim2.fromOffset(54, y), UI.Type.subtitle, C.ink, UI.Title)
 	value.TextXAlignment = Enum.TextXAlignment.Left
-	UI.fitText(value, 12)
-	local tag = UI.label(card, UDim2.new(1, -64, 0, 14), UDim2.fromOffset(54, y + 24), 11, C.muted)
+	UI.fitText(value, 11)
+	local tag = UI.label(card, UDim2.new(1, -64, 0, 14), UDim2.fromOffset(54, y + 24), UI.Type.caption, C.textSecondary)
 	tag.TextXAlignment = Enum.TextXAlignment.Left
 	tag.Text = caption
 	return value
@@ -42,6 +43,7 @@ function HudController.Start()
 	local gui = UI.screen("Hud")
 
 	-- moedas e gemas: um cartão só, com divisória entre as fileiras
+	-- zona superior-esquerda: carteira + chips de impulso
 	local wallet = UI.group(gui, UDim2.fromOffset(340, 140), UDim2.fromOffset(12, 56))
 	UI.fit(wallet)
 	if UI.isShort() then
@@ -62,14 +64,14 @@ function HudController.Start()
 	list.Padding = UDim.new(0, 5)
 	list.Parent = holder
 	for _, boost in Game.Boosts do
-		local chip = UI.frame(holder, UDim2.fromOffset(124, 28), UDim2.new(), C.purple, 14)
+		local chip = UI.frame(holder, UDim2.fromOffset(124, 28), UDim2.new(), BOOST_TINTS[boost.Id] or C.purple, 14)
 		UI.stroke(chip, C.ink, 2)
 		chip.Visible = false
-		UI.icon(chip, BOOST_ICONS[boost.Id] or UI.iconForEmoji(boost.Icon), 18, C.white, C.purple, UDim2.new(0, 6, 0.5, 0)).AnchorPoint =
+		UI.icon(chip, BOOST_ICONS[boost.Id] or UI.iconForEmoji(boost.Icon), 18, C.white, BOOST_TINTS[boost.Id] or C.purple, UDim2.new(0, 6, 0.5, 0)).AnchorPoint =
 			Vector2.new(0, 0.5)
 		local label = UI.outlined(chip, UDim2.new(1, -30, 1, 0), UDim2.fromOffset(28, 0), 14)
 		label.TextXAlignment = Enum.TextXAlignment.Left
-		UI.fitText(label, 10)
+		UI.fitText(label, 11)
 		chips[boost.Id] = { frame = chip, label = label }
 	end
 	local boosts: { [string]: number } = {}
@@ -85,33 +87,34 @@ function HudController.Start()
 		end
 	end
 
-	-- fase, piscina e mochila: um painel que cresce com o conteúdo (a faixa de alerta só
-	-- existe quando a mochila está cheia; escondida, o layout a ignora e o painel encolhe)
+	-- zona superior-central: fase, piscina e mochila. O painel cresce com o conteúdo
+	-- (a faixa de alerta só existe quando a mochila está cheia; escondida, o layout
+	-- a ignora e o painel encolhe). A escala é a da zona: altura da tela, limitada
+	-- pela largura livre entre a zona da carteira (esquerda) e a da competição
+	-- (direita) — sem número mágico por resolução.
 	local top = UI.card(gui, UDim2.fromOffset(420, 0), UDim2.new(0.5, 0, 0, 12))
 	top.AnchorPoint = Vector2.new(0.5, 0)
 	top.AutomaticSize = Enum.AutomaticSize.Y
-	-- escala pela altura (como UI.fit) E pela largura: em janela estreita o painel
-	-- encolhe para não cobrir a carteira (esquerda) nem a competição (direita)
 	local topScale = Instance.new("UIScale")
 	topScale.Parent = top
-	local function fitTop()
+	local function fitZone()
 		local camera = workspace.CurrentCamera
 		if not camera then
 			return
 		end
 		local size = camera.ViewportSize
 		local s = math.clamp(size.Y / 760, 0.55, 1.2)
-		local side = 250 * s -- carteira à esquerda
+		local side = 250 * s -- zona da carteira, à esquerda
 		if size.Y >= 500 then
-			side += 260 * s -- competição à direita
+			side += 260 * s -- zona da competição, à direita
 		end
 		local w = math.clamp((size.X - side - 24) / (420 * s), 0.45, 1)
 		topScale.Scale = s * w
 	end
-	fitTop()
+	fitZone()
 	local topCamera = workspace.CurrentCamera
 	if topCamera then
-		topCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitTop)
+		topCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitZone)
 	end
 	local topPad = Instance.new("UIPadding")
 	topPad.PaddingTop = UDim.new(0, 12)
@@ -129,7 +132,7 @@ function HudController.Start()
 	UI.badge(titleRow, 34, UDim2.new(), C.aqua, "droplet")
 	local title = UI.label(titleRow, UDim2.new(1, -44, 1, 0), UDim2.fromOffset(44, 0), 18, C.ink, UI.Title)
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	UI.fitText(title, 12)
+	UI.fitText(title, 11)
 
 	local poolWrap = UI.group(top, UDim2.new(1, 0, 0, 30), UDim2.new())
 	poolWrap.LayoutOrder = 2
@@ -142,32 +145,31 @@ function HudController.Start()
 	-- faixa de alerta da mochila cheia: fora da barra, com espaço próprio e ícone
 	local alert = UI.frame(top, UDim2.new(1, 0, 0, 32), UDim2.new(), C.orange, 10)
 	alert.LayoutOrder = 4
-	UI.shade(alert)
 	UI.stroke(alert, C.ink, 2)
 	alert.Visible = false
 	UI.icon(alert, "bag", 22, C.white, C.orange, UDim2.new(0, 10, 0.5, 0)).AnchorPoint = Vector2.new(0, 0.5)
-	local alertText = UI.outlined(alert, UDim2.new(1, -44, 1, 0), UDim2.fromOffset(38, 0), 15)
-	alertText.Text = "MOCHILA CHEIA! Vá vender"
+	local alertText = UI.outlined(alert, UDim2.new(1, -44, 1, 0), UDim2.fromOffset(38, 0), UI.Type.body)
+	alertText.Text = "Mochila cheia! Vá vender"
 	UI.fitText(alertText, 11)
 
-	-- atalhos no centro de baixo
-	local up = UI.button(gui, UDim2.fromOffset(170, 48), UDim2.new(0.5, 0, 1, -150), C.green, function()
+	-- zona inferior-central: atalhos Subir / Voltar
+	local up = UI.primaryButton(gui, UDim2.fromOffset(170, 48), UDim2.new(0.5, 0, 1, -150), C.green, function()
 		Net.FireServer("GoUp")
 	end)
 	up.AnchorPoint = Vector2.new(0.5, 1)
 	up.Text = "▲  Subir"
 	up.TextSize = 22
-	UI.fitText(up, 14)
+	UI.fitText(up, 11)
 	up.Visible = false
 	-- só aparece longe do próprio terreno: perto dele, andar (e o Tênis) é que conta
-	local home = UI.button(gui, UDim2.fromOffset(280, 48), UDim2.new(0.5, 0, 1, -150), C.aqua, function()
+	local home = UI.primaryButton(gui, UDim2.fromOffset(280, 48), UDim2.new(0.5, 0, 1, -150), C.aqua, function()
 		Net.FireServer("GoHome")
 	end)
 	home.AnchorPoint = Vector2.new(0.5, 1)
 	UI.attachIcon(home, "home", 24, C.white, C.aqua)
 	home.Text = "Voltar à minha piscina"
-	home.TextSize = 20
-	UI.fitText(home, 13)
+	home.TextSize = 18
+	UI.fitText(home, 11)
 	home.Visible = false
 
 	local plotIndex: number? = nil
@@ -220,7 +222,7 @@ function HudController.Start()
 	toast.AnchorPoint = Vector2.new(0.5, 0)
 	toast.Visible = false
 	UI.fit(toast)
-	local toastIcon = UI.frame(toast, UDim2.fromOffset(30, 30), UDim2.fromOffset(8, 8), C.aqua, 15)
+	local toastIcon = UI.frame(toast, UDim2.fromOffset(32, 32), UDim2.fromOffset(7, 7), C.aqua, 15)
 	UI.stroke(toastIcon, C.ink, 2)
 	local toastIconKind = "" -- vazio: o primeiro aviso sempre desenha o ícone
 	local notice = UI.label(toast, UDim2.new(1, -52, 1, 0), UDim2.fromOffset(44, 0), 16, C.ink, UI.Title)
@@ -288,8 +290,8 @@ function HudController.Start()
 		local saving = s.saving
 		status.Text = if s.test then "TESTE ∞ · " .. (if saving then "Salvando seu progresso" else "SEM SALVAR (jogo não publicado)")
 			else (if saving then "Salvando seu progresso" else "SEM SALVAR (jogo não publicado)")
-		status.TextColor3 = if saving then C.white else Color3.fromRGB(255, 190, 90)
-		statusDot.BackgroundColor3 = if saving then C.green else Color3.fromRGB(255, 190, 90)
+		status.TextColor3 = if saving then C.white else C.warning
+		statusDot.BackgroundColor3 = if saving then C.green else C.warning
 		if saving then
 			UI.tween(statusDot, 0.6, { BackgroundTransparency = 0.4 })
 			task.delay(0.6, function()
@@ -307,10 +309,10 @@ function HudController.Start()
 			return "Vendido! +$ " .. Format.compact(v or 0)
 		end,
 		Cleared = function(v)
-			return "PISCINA LIMPA! Bônus de $ " .. Format.compact(v or 0)
+			return "Piscina limpa! Bônus de $ " .. Format.compact(v or 0)
 		end,
 		Rebirth = function(v)
-			return "REBIRTH " .. tostring(v) .. "!"
+			return "Rebirth " .. tostring(v) .. "!"
 		end,
 		StatueDrop = function(v)
 			return string.format("Nova estátua: %s (%s)!", v.id, v.rarity)

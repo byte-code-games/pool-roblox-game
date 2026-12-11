@@ -7,17 +7,15 @@ local Game = require(ReplicatedStorage.Shared.Config.Game)
 local Rules = require(ReplicatedStorage.Shared.Logic.Rules)
 local Shapes = require(script.Parent.Shapes)
 
+local UI = require(script.Parent.UI)
+
 local PetModels = {}
 
 local SIZES: { [string]: number } = { Comum = 1.4, Raro = 1.7, ["Épico"] = 2, ["Lendário"] = 2.4 }
-local GOLD = Color3.fromRGB(255, 195, 35)
+local GOLD = UI.Colors.gold -- dourado único (antes 255,195,35)
 
-PetModels.RarityColors = {
-	Comum = Color3.fromRGB(110, 125, 165),
-	Raro = Color3.fromRGB(40, 150, 245),
-	["Épico"] = Color3.fromRGB(165, 80, 240),
-	["Lendário"] = Color3.fromRGB(255, 130, 20),
-}
+-- v0.17.2: raridade única — esta tabela é UI.Rarity (a cópia divergente foi apagada).
+PetModels.RarityColors = UI.Rarity
 
 local WHITE = Color3.new(1, 1, 1)
 local BLACK = Color3.fromRGB(28, 24, 38)

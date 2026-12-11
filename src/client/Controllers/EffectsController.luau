@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local UI = require(script.Parent.Parent.Lib.UI)
 local Game = require(ReplicatedStorage.Shared.Config.Game)
 local Rules = require(ReplicatedStorage.Shared.Logic.Rules)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -23,13 +24,9 @@ local MOBILE_PARTICLE_SCALE = 0.4 -- fração de partículas mantida no celular
 local FAR_DISTANCE = 80 -- além disso, efeitos de outros jogadores rodam reduzidos
 local FAR_PARTICLE_SCALE = 0.4
 
--- Cor do brilho da estátua por raridade.
-local RARITY_COLORS: { [string]: Color3 } = {
-	Comum = Color3.fromRGB(220, 255, 220), -- branco/verde
-	Raro = Color3.fromRGB(60, 150, 255), -- azul
-	["Épico"] = Color3.fromRGB(180, 90, 255), -- roxo
-	["Lendário"] = Color3.fromRGB(255, 205, 40), -- dourado
-}
+-- Cor do brilho da estátua por raridade: v0.17.2 usa UI.Rarity, a tabela única
+-- (a cópia divergente daqui foi apagada; Comum/Lendário mudam para o tom da raridade).
+local RARITY_COLORS = UI.Rarity
 -- Tremor leve de câmera para eventos grandes (limpar piscina, rebirth, fusão
 -- lendária). Roda depois da câmera padrão (prioridade Camera + 1) e some sozinho:
 -- cada quadro soma um deslocamento pequeno sobre o CFrame que o jogo já calculou.
@@ -170,7 +167,7 @@ function EffectsController.burstClear(playerOrPosition: Player | Vector3?)
 	for i = 0, 3 do
 		task.delay(i * 0.25, burstAt, Color3.fromHSV(i / 4, 0.8, 1), 60, 35, position)
 	end
-	task.delay(0.9, burstAt, Color3.fromRGB(255, 215, 50), 50, 28, position)
+	task.delay(0.9, burstAt, UI.Colors.gold, 50, 28, position)
 	if playerOrPosition == nil or playerOrPosition == Players.LocalPlayer then
 		flash(Color3.new(1, 1, 1))
 		shake(0.5, 0.6)
@@ -184,7 +181,7 @@ function EffectsController.burstStatue(rarity: string)
 	local color = RARITY_COLORS[rarity] or RARITY_COLORS.Comum
 	floating("ESTÁTUA " .. string.upper(rarity) .. "!", color)
 	burst(color, 100, 32)
-	burst(Color3.fromRGB(255, 215, 50), 40, 24)
+	burst(UI.Colors.gold, 40, 24)
 	if rarity == "Lendário" then
 		shake(0.6, 0.7)
 	end
@@ -192,14 +189,14 @@ end
 
 -- Fusão de pet: explosão dourada.
 function EffectsController.burstFuse()
-	floating("FUSÃO!", Color3.fromRGB(255, 215, 50))
-	burst(Color3.fromRGB(255, 215, 50), 100, 32)
+	floating("FUSÃO!", UI.Colors.gold)
+	burst(UI.Colors.gold, 100, 32)
 end
 
 -- Medalha de tempo ganha: explosão dourada com tremor leve.
 function EffectsController.burstMedal()
-	floating("MEDALHA!", Color3.fromRGB(255, 215, 50))
-	burst(Color3.fromRGB(255, 215, 50), 80, 30)
+	floating("MEDALHA!", UI.Colors.gold)
+	burst(UI.Colors.gold, 80, 30)
 	shake(0.35, 0.5)
 end
 
@@ -225,7 +222,7 @@ local function floating(text: string, color: Color3)
 	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
 	label.TextColor3 = color
-	label.TextStrokeTransparency = 0
+	label.TextStrokeTransparency = 1 -- v0.17.2: sem contorno preto no texto flutuante
 	label.Text = text
 	label.Parent = gui
 	-- o texto nasce pequeno e cresce (pop), no mesmo gesto dos modais (Back)
@@ -240,7 +237,7 @@ end
 
 function EffectsController.Start()
 	Net.OnClientEvent("Notice", function(kind: string, amount: any)
-		local gold = Color3.fromRGB(255, 215, 50)
+		local gold = UI.Colors.gold
 		if kind == "Rare" then
 			local rare = Rules.rareKind(amount.kind)
 			local color = Color3.fromRGB(rare.Color[1], rare.Color[2], rare.Color[3])
@@ -266,8 +263,8 @@ function EffectsController.Start()
 			floating("ESTÁTUA NO PEDESTAL!", color)
 			burst(color, 60, 24)
 		elseif kind == "StatueTaken" then
-			floating("ESTÁTUA GUARDADA", Color3.fromRGB(160, 170, 195))
-			burst(Color3.fromRGB(160, 170, 195), 30, 16)
+			floating("ESTÁTUA GUARDADA", UI.Colors.gray)
+			burst(UI.Colors.gray, 30, 16)
 		elseif kind == "Fused" then
 			EffectsController.burstFuse()
 		elseif kind == "PetLevel" then
@@ -303,7 +300,7 @@ function EffectsController.Start()
 			shake(0.7, 0.8)
 			floating("REBIRTH!", Color3.fromRGB(230, 90, 255))
 			burst(Color3.fromRGB(230, 90, 255), 120, 40)
-			task.delay(0.4, burst, Color3.fromRGB(255, 215, 50), 60, 30)
+			task.delay(0.4, burst, UI.Colors.gold, 60, 30)
 		end
 	end)
 
@@ -331,8 +328,8 @@ function EffectsController.Start()
 			burst(Color3.fromRGB(255, 140, 35), 70, 28)
 			shake(0.3, 0.5)
 		else
-			floating("EVENTO TERMINOU!", Color3.fromRGB(160, 170, 195))
-			burst(Color3.fromRGB(160, 170, 195), 40, 20)
+			floating("EVENTO TERMINOU!", UI.Colors.gray)
+			burst(UI.Colors.gray, 40, 20)
 		end
 	end)
 end

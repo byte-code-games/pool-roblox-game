@@ -20,7 +20,7 @@ local PlotChoiceController = {}
 local C = UI.Colors
 local me = Players.LocalPlayer
 
-local window = UI.modal("PlotChoice", "Escolha sua piscina", 600, 480, C.blue, "home")
+local window = UI.modal("PlotChoice", "Escolha sua piscina", 640, 480, UI.Accent.Plots, "home")
 local body = window.body
 
 local status = UI.label(body, UDim2.new(1, 0, 0, 30), UDim2.new(), 16, C.ink, UI.Body)
@@ -33,7 +33,7 @@ local homeButton = UI.button(body, UDim2.new(0.5, -8, 0, 44), UDim2.new(0, 0, 1,
 	window.close()
 end)
 homeButton.Text = "Voltar à minha piscina"
-homeButton.TextSize = 17
+homeButton.TextSize = 18
 UI.attachIcon(homeButton, "home", 22, C.white, C.aqua)
 
 local plazaButton = UI.button(body, UDim2.new(0.5, -8, 0, 44), UDim2.new(0.5, 8, 1, -48), C.blue, function()
@@ -41,7 +41,7 @@ local plazaButton = UI.button(body, UDim2.new(0.5, -8, 0, 44), UDim2.new(0.5, 8,
 	window.close()
 end)
 plazaButton.Text = "Voltar ao centro"
-plazaButton.TextSize = 17
+plazaButton.TextSize = 18
 UI.attachIcon(plazaButton, "star", 22, C.white, C.blue)
 
 -- Estado: lotes ocupados ({ [i] = userId }), progresso ({ [i] = { phase, fraction } }),
@@ -138,7 +138,7 @@ for i = 1, Game.Server.Plots do
 	state.TextXAlignment = Enum.TextXAlignment.Left
 	local owner = UI.label(card, UDim2.new(1, -20, 0, 20), UDim2.fromOffset(10, 62), 15, C.muted, UI.Body)
 	owner.TextXAlignment = Enum.TextXAlignment.Left
-	local button = UI.button(card, UDim2.new(1, -20, 0, 34), UDim2.new(0, 10, 1, -44), C.blue, function()
+	local button = UI.smallButton(card, UDim2.new(1, -20, 0, 34), UDim2.new(0, 10, 1, -44), C.blue, function()
 		if pending or myPlot then
 			return
 		end

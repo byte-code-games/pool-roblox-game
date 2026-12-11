@@ -156,12 +156,12 @@ local function reveal(): (string, string) -> ()
 	local scale = Instance.new("UIScale")
 	scale.Parent = card
 	local heading = UI.outlined(card, UDim2.new(1, 0, 0, 40), UDim2.fromOffset(0, -22), 30)
-	UI.fitText(heading, 20)
+	UI.fitText(heading, 11)
 	local _, show = PetModels.viewport(card, UDim2.new(1, -30, 0, 200), UDim2.fromOffset(15, 20))
 	local name = UI.label(card, UDim2.new(1, -20, 0, 30), UDim2.fromOffset(10, 222), 24, C.ink, UI.Title)
-	UI.fitText(name, 16)
+	UI.fitText(name, 11)
 	local rarity = UI.label(card, UDim2.new(1, -20, 0, 24), UDim2.fromOffset(10, 256), 16, C.muted)
-	UI.fitText(rarity, 12)
+	UI.fitText(rarity, 11)
 	local shown = 0
 	return function(title: string, key: string)
 		local definition = Rules.Pets.definition((Rules.Pets.parse(key)))
@@ -172,7 +172,7 @@ local function reveal(): (string, string) -> ()
 		show(PetModels.create(key, holder))
 		name.Text = PetModels.title(key)
 		rarity.Text = definition.Rarity
-		rarity.TextColor3 = PetModels.RarityColors[definition.Rarity] or C.muted
+		rarity.TextColor3 = UI.Rarity[definition.Rarity] or C.muted
 		scale.Scale = 0.3
 		card.Visible = true
 		UI.tween(scale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
@@ -186,29 +186,29 @@ end
 
 local function collectionPage(page: Frame): (any) -> ()
 	local grid = UI.scroll(page, UDim2.new(1, -226, 1, -50), UDim2.new(), UDim2.fromOffset(104, 132))
-	local empty = UI.label(page, UDim2.new(1, -240, 0, 60), UDim2.fromOffset(6, 60), 17, C.muted)
+	local empty = UI.label(page, UDim2.new(1, -240, 0, 60), UDim2.fromOffset(6, 60), 18, C.muted)
 	empty.TextWrapped = true
 	empty.Text = "Você ainda não tem pets. Abra um ovo na aba Ovos!"
 
-	local info = UI.label(page, UDim2.fromOffset(130, 40), UDim2.new(0, 4, 1, -42), 17, C.ink, UI.Title)
+	local info = UI.label(page, UDim2.fromOffset(130, 40), UDim2.new(0, 4, 1, -42), 18, C.ink, UI.Title)
 	info.TextXAlignment = Enum.TextXAlignment.Left
-	UI.fitText(info, 13)
+	UI.fitText(info, 11)
 	local best = UI.button(page, UDim2.fromOffset(190, 40), UDim2.new(1, -420, 1, -42), C.blue, function()
 		Net.FireServer("EquipBest")
 	end)
 	best.Text = "Equipar melhores"
 	best.TextSize = 16
-	UI.fitText(best, 12)
+	UI.fitText(best, 11)
 
 	local side = UI.frame(page, UDim2.new(0, 216, 1, 0), UDim2.new(1, -216, 0, 0), C.card, 16)
 	local _, show = PetModels.viewport(side, UDim2.new(1, -20, 0, 100), UDim2.fromOffset(10, 4))
 	local name = UI.label(side, UDim2.new(1, -12, 0, 22), UDim2.fromOffset(6, 106), 18, C.ink, UI.Title)
-	UI.fitText(name, 12)
+	UI.fitText(name, 11)
 	local rarity = UI.label(side, UDim2.new(1, -12, 0, 16), UDim2.fromOffset(6, 128), 13, C.muted)
-	UI.fitText(rarity, 10)
+	UI.fitText(rarity, 11)
 	local bonus = UI.label(side, UDim2.new(1, -16, 0, 66), UDim2.fromOffset(8, 146), 13, C.ink)
 	bonus.TextWrapped = true
-	UI.fitText(bonus, 10)
+	UI.fitText(bonus, 11)
 	local xp = UI.bar(side, UDim2.new(1, -20, 0, 20), UDim2.fromOffset(10, 216), C.purple)
 
 	local state: any = nil
@@ -225,8 +225,8 @@ local function collectionPage(page: Frame): (any) -> ()
 		return count
 	end
 
-	local equip = UI.button(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -84), C.green)
-	equip.TextSize = 15
+	local equip = UI.smallButton(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -84), C.green)
+	equip.TextSize = 16
 	UI.fitText(equip, 11)
 	local takeOff = UI.button(side, UDim2.fromOffset(44, 36), UDim2.new(1, -54, 1, -84), C.red, function()
 		if selected then
@@ -234,20 +234,20 @@ local function collectionPage(page: Frame): (any) -> ()
 		end
 	end)
 	takeOff.Text = "−"
-	takeOff.TextSize = 26
+	takeOff.TextSize = 18
 	equip.Activated:Connect(function()
 		if selected then
 			UI.flash(equip)
 			Net.FireServer("EquipPet", selected, true)
 		end
 	end)
-	local fuse = UI.button(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -42), C.gold, function()
+	local fuse = UI.smallButton(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -42), C.gold, function()
 		if selected then
 			UI.flash(fuse)
 			Net.FireServer("FusePet", selected)
 		end
 	end)
-	fuse.TextSize = 15
+	fuse.TextSize = 16
 	UI.fitText(fuse, 11)
 
 	local function renderSide()
@@ -266,7 +266,7 @@ local function collectionPage(page: Frame): (any) -> ()
 		end
 		name.Text = PetModels.title(key)
 		rarity.Text = definition.Rarity
-		rarity.TextColor3 = PetModels.RarityColors[definition.Rarity] or C.muted
+		rarity.TextColor3 = UI.Rarity[definition.Rarity] or C.muted
 		bonus.Text = bonusText(key, Rules.Pets.power(key, entry.xp))
 		local level, have, need = Rules.Pets.level(entry.xp)
 		if level >= Game.Pets.MaxLevel then
@@ -280,13 +280,13 @@ local function collectionPage(page: Frame): (any) -> ()
 		equip.Size = if wearing > 0 then UDim2.new(1, -72, 0, 36) else UDim2.new(1, -20, 0, 36)
 		local can = wearing < entry.n and #state.equipped < state.slots
 		equip.Text = if can then "Equipar" elseif wearing >= entry.n then "Equipado" else "Sem vaga"
-		equip.BackgroundColor3 = if can then C.green else C.gray
+		UI.setAfford(equip, can, C.green)
 
 		local nextTier = Game.Pets.Tiers[tier + 2]
 		fuse.Visible = nextTier ~= nil
 		if nextTier then
 			fuse.Text = string.format("Fundir %d/%d → %s", math.min(entry.n, Game.Pets.FuseCount), Game.Pets.FuseCount, nextTier.Name)
-			fuse.BackgroundColor3 = if entry.n >= Game.Pets.FuseCount then C.gold else C.gray
+			UI.setAfford(fuse, entry.n >= Game.Pets.FuseCount, C.gold)
 		end
 	end
 
@@ -347,9 +347,9 @@ local function collectionPage(page: Frame): (any) -> ()
 			local title = UI.label(card, UDim2.new(1, -6, 0, 28), UDim2.fromOffset(3, 84), 12,
 				PetModels.RarityColors[definition.Rarity] or C.ink, UI.Title)
 			title.TextWrapped = true
-			UI.fitText(title, 9)
+			UI.fitText(title, 11)
 			title.Text = PetModels.title(key)
-			UI.label(card, UDim2.new(1, -6, 0, 16), UDim2.fromOffset(3, 114), 12, C.muted).Text =
+			UI.label(card, UDim2.new(1, -6, 0, 16), UDim2.fromOffset(3, 114), 13, C.muted).Text =
 				string.format("Nv %d · x%d", (Rules.Pets.level(entry.xp)), entry.n)
 			if wearing > 0 then
 				UI.outlined(card, UDim2.fromOffset(30, 20), UDim2.fromOffset(4, 4), 16).Text = "✓" .. (if wearing > 1 then wearing else "")
@@ -378,12 +378,12 @@ local function eggsPage(page: Frame): (any) -> ()
 		UI.stroke(card, C.line, 1.5)
 		local eggTitle = UI.outlined(card, UDim2.new(1, 0, 0, 26), UDim2.fromOffset(0, 6), 20)
 		eggTitle.Text = "Ovo " .. egg.Id
-		UI.fitText(eggTitle, 14)
+		UI.fitText(eggTitle, 11)
 		local _, show = PetModels.viewport(card, UDim2.new(1, 0, 0, 120), UDim2.fromOffset(0, 32))
 		show(PetModels.egg(egg))
 		for n, option in egg.Pets do
 			local definition = Rules.Pets.definition(option.Id)
-			local color = PetModels.RarityColors[definition.Rarity] or C.ink
+			local color = UI.Rarity[definition.Rarity] or C.ink
 			local line = UI.label(card, UDim2.new(1, -62, 0, 20), UDim2.fromOffset(14, 134 + n * 21), 14, color, UI.Title)
 			line.TextXAlignment = Enum.TextXAlignment.Left
 			line.Text = option.Id
@@ -393,7 +393,7 @@ local function eggsPage(page: Frame): (any) -> ()
 			chance.Text = option.Chance .. "%"
 			UI.fitText(chance, 11)
 		end
-		local buy = UI.button(card, UDim2.new(1, -20, 0, 46), UDim2.new(0, 10, 1, -56), C.green, function()
+		local buy = UI.primaryButton(card, UDim2.new(1, -20, 0, 46), UDim2.new(0, 10, 1, -56), C.green, function()
 			UI.pulse(card)
 			UI.flash(buy)
 			Net.FireServer("HatchEgg", egg.Id)
@@ -401,18 +401,18 @@ local function eggsPage(page: Frame): (any) -> ()
 		UI.attachIcon(buy, "gem", 20, C.white, C.green)
 		buy.Text = "Abrir  " .. egg.Gems
 		buy.TextSize = 18
-		UI.fitText(buy, 13)
+		UI.fitText(buy, 11)
 		buttons[egg.Id] = buy
 	end
 	return function(s: any)
 		for _, egg in Game.Pets.Eggs do
-			buttons[egg.Id].BackgroundColor3 = if s.gems >= egg.Gems then C.green else C.gray
+			UI.setAfford(buttons[egg.Id], s.gems >= egg.Gems, C.green)
 		end
 	end
 end
 
 local function petWindow()
-	local window = UI.modal("Pets", "Pets", 640, 480, C.purple, "paw")
+	local window = UI.modal("Pets", "Pets", 640, 480, UI.Accent.Pets, "paw")
 	local notify = UI.menuButton(2, "paw", "Pets", C.purple, window.toggle)
 	local pages = UI.tabs(window.body, { "Meus pets", "Ovos" }, C.purple)
 	local renderCollection = collectionPage(pages[1])

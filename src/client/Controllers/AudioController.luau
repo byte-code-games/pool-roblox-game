@@ -135,8 +135,8 @@ end
 
 local function settingsWindow(): () -> ()
 	local C = UI.Colors
-	local window = UI.modal("Settings", "Som", 420, 268, C.purple, "gear")
-	UI.menuButton(6, "gear", "Som", C.purple, window.toggle)
+	local window = UI.modal("Settings", "Som", 440, 320, UI.Accent.Audio, "gear")
+	UI.menuButton(6, "gear", "Som", UI.Accent.Audio, window.toggle)
 
 	local redraws: { () -> () } = {}
 	local function render()
@@ -152,7 +152,7 @@ local function settingsWindow(): () -> ()
 		local name = UI.label(card, UDim2.fromOffset(200, 24), UDim2.fromOffset(64, 10), 18, C.ink, UI.Title)
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		name.Text = caption
-		UI.fitText(name, 13)
+		UI.fitText(name, 11)
 
 		local last = if key == "music" then 5 else 8 -- volume para onde volta ao religar
 		local toggle: TextButton
@@ -181,18 +181,20 @@ local function settingsWindow(): () -> ()
 		table.insert(redraws, function()
 			local value = volumes[key]
 			toggle.Text = if value > 0 then "Ligado" else "Desligado"
-			toggle.BackgroundColor3 = if value > 0 then C.green else C.red
+			-- v0.17.2: estado por UI.setStateColor (antes BackgroundColor3 direto);
+			-- o toggle nunca é "desabilitado", por isso não usa UI.setAfford
+			UI.setStateColor(toggle, if value > 0 then C.green else C.red)
 			for i, segment in segments do
-				segment.BackgroundColor3 = if i <= value then C.aqua else C.gray
+				UI.setStateColor(segment, if i <= value then C.aqua else C.gray)
 			end
 		end)
 	end
 
 	row(0, "music", "music", "Música")
 	row(80, "sfx", "sparkle", "Efeitos")
-	local note = UI.label(window.body, UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 162), 12, C.muted)
+	local note = UI.label(window.body, UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 162), 13, C.muted)
 	note.Text = "Os volumes são salvos no seu perfil."
-	UI.fitText(note, 10)
+	UI.fitText(note, 11)
 	render()
 	return render
 end

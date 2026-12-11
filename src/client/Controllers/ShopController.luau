@@ -37,20 +37,19 @@ local function boostsPage(page: Frame)
 		card.LayoutOrder = i
 		UI.stroke(card, C.line, 1.5)
 		local badge = UI.frame(card, UDim2.fromOffset(60, 60), UDim2.fromOffset(10, 10), BOOST_TINTS[boost.Id], 16)
-		UI.shade(badge)
 		UI.stroke(badge, C.ink, 2)
 		UI.icon(badge, UI.iconForEmoji(boost.Icon), 44, C.white, BOOST_TINTS[boost.Id], UDim2.fromScale(0.5, 0.5)).AnchorPoint =
 			Vector2.new(0.5, 0.5)
-		local name = UI.label(card, UDim2.new(1, -84, 0, 22), UDim2.fromOffset(78, 12), 17, C.ink, UI.Title)
+		local name = UI.label(card, UDim2.new(1, -84, 0, 22), UDim2.fromOffset(78, 12), 18, C.ink, UI.Title)
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		name.Text = boost.Name
-		UI.fitText(name, 13)
-		local description = UI.label(card, UDim2.new(1, -84, 0, 32), UDim2.fromOffset(78, 36), 12, C.muted)
+		UI.fitText(name, 11)
+		local description = UI.label(card, UDim2.new(1, -84, 0, 32), UDim2.fromOffset(78, 36), 13, C.muted)
 		description.TextXAlignment = Enum.TextXAlignment.Left
 		description.TextWrapped = true
 		description.Text = string.format("%s por %d min", boost.Description, boost.Seconds // 60)
 		timers[boost.Id] = UI.label(card, UDim2.new(1, -20, 0, 20), UDim2.fromOffset(10, 76), 14, C.purple, UI.Title)
-		local buy = UI.button(card, UDim2.new(1, -20, 0, 40), UDim2.new(0, 10, 1, -48), C.green, function()
+		local buy = UI.smallButton(card, UDim2.new(1, -20, 0, 40), UDim2.new(0, 10, 1, -48), C.green, function()
 			UI.pulse(card)
 			UI.flash(buy)
 			Net.FireServer("BuyBoost", boost.Id)
@@ -58,7 +57,7 @@ local function boostsPage(page: Frame)
 		UI.attachIcon(buy, "gem", 20, C.white, C.green)
 		buy.Text = tostring(boost.Gems)
 		buy.TextSize = 18
-		UI.fitText(buy, 12)
+		UI.fitText(buy, 11)
 		buttons[boost.Id] = buy
 	end
 	-- o servidor só manda o estado quando algo muda: a contagem corre aqui
@@ -119,8 +118,8 @@ local function cosmeticsSection(list: Instance, slot: string, title: string, but
 		gradient.Parent = swatch
 		local itemName = UI.outlined(card, UDim2.new(1, -10, 0, 22), UDim2.fromOffset(5, 68), 16)
 		itemName.Text = item.Name
-		UI.fitText(itemName, 12)
-		local button = UI.button(card, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -44), C.gray, function()
+		UI.fitText(itemName, 11)
+		local button = UI.smallButton(card, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -44), C.gray, function()
 			Net.FireServer("UseCosmetic", item.Id)
 		end)
 		button.TextSize = 16
@@ -153,17 +152,17 @@ local function visualsPage(page: Frame)
 				button.Text = "VIP"
 				pair.crown.Visible = true
 				pair.gem.Visible = false
-				button.BackgroundColor3 = C.gold
+				UI.setStateColor(button, C.gold)
 			elseif s.skin == item.Id or s.trail == item.Id then
 				button.Text = "✓ Em uso"
 				pair.crown.Visible = false
 				pair.gem.Visible = false
-				button.BackgroundColor3 = C.aqua
+				UI.setStateColor(button, C.aqua)
 			elseif free or s.owned[item.Id] then
 				button.Text = "Usar"
 				pair.crown.Visible = false
 				pair.gem.Visible = false
-				button.BackgroundColor3 = C.blue
+				UI.setStateColor(button, C.blue)
 			elseif item.Gems > 0 then
 				button.Text = tostring(item.Gems)
 				pair.crown.Visible = false
@@ -182,24 +181,23 @@ end
 -- Linha de item pago com Robux. Retorna o botão e a descrição. A descrição tem altura
 -- para 2 linhas (a mais longa é a do passe Colecionador, com 72 caracteres).
 local function robuxRow(list: Instance, order: number, icon: string, tint: Color3, title: string, text: string, onClick: () -> ()): (TextButton, TextLabel)
-	local row = UI.frame(list, UDim2.new(1, 0, 0, 80), UDim2.new(), C.card, 14)
+	local row = UI.frame(list, UDim2.new(1, 0, 0, UI.RowHeight), UDim2.new(), C.card, 14)
 	row.LayoutOrder = order
 	UI.stroke(row, C.line, 1.5)
-	local badge = UI.frame(row, UDim2.fromOffset(58, 58), UDim2.fromOffset(10, 11), tint, 14)
-	UI.shade(badge)
+	local badge = UI.frame(row, UDim2.fromOffset(58, 58), UDim2.fromOffset(10, 7), tint, 14)
 	UI.stroke(badge, C.ink, 2)
 	UI.icon(badge, icon, 42, C.white, tint, UDim2.fromScale(0.5, 0.5)).AnchorPoint = Vector2.new(0.5, 0.5)
-	local name = UI.label(row, UDim2.new(1, -212, 0, 24), UDim2.fromOffset(80, 10), 19, C.ink, UI.Title)
+	local name = UI.label(row, UDim2.new(1, -212, 0, 24), UDim2.fromOffset(80, 10), 18, C.ink, UI.Title)
 	name.TextXAlignment = Enum.TextXAlignment.Left
 	name.Text = title
-	UI.fitText(name, 14)
-	local description = UI.label(row, UDim2.new(1, -212, 0, 36), UDim2.fromOffset(80, 36), 12, C.muted)
+	UI.fitText(name, 11)
+	local description = UI.label(row, UDim2.new(1, -212, 0, 36), UDim2.fromOffset(80, 36), 13, C.muted)
 	description.TextXAlignment = Enum.TextXAlignment.Left
 	description.TextWrapped = true
 	description.Text = text
-	local button = UI.button(row, UDim2.fromOffset(120, 48), UDim2.new(1, -130, 0, 16), C.gray, onClick)
+	local button = UI.primaryButton(row, UDim2.fromOffset(120, 48), UDim2.new(1, -130, 0, 16), C.gray, onClick)
 	button.TextSize = 18
-	UI.fitText(button, 12)
+	UI.fitText(button, 11)
 	return button, description
 end
 
@@ -218,9 +216,9 @@ end
 local function passesPage(page: Frame)
 	local player = Players.LocalPlayer
 	local list = UI.scroll(page, UDim2.new(1, 0, 1, -24), UDim2.new())
-	local note = UI.label(page, UDim2.new(1, 0, 0, 20), UDim2.new(0, 0, 1, -20), 12, C.muted)
+	local note = UI.label(page, UDim2.new(1, 0, 0, 20), UDim2.new(0, 0, 1, -20), 13, C.muted)
 	note.Text = "Quem usa passe não entra no ranking de tempo."
-	UI.fitText(note, 10)
+	UI.fitText(note, 11)
 
 	local owned: { [string]: boolean } = {}
 	local buttons: { [string]: TextButton } = {}
@@ -232,13 +230,13 @@ local function passesPage(page: Frame)
 			local price = prices[pass.Id]
 			if owned[pass.Id] then
 				b.Text = "✓ Seu"
-				b.BackgroundColor3 = C.aqua
+				UI.setStateColor(b, C.aqua)
 			elseif pass.GamePassId <= 0 then
 				b.Text = "Em breve"
-				b.BackgroundColor3 = C.gray
+				UI.setAfford(b, false, C.green)
 			else
 				b.Text = if price then string.format("%d R$", price) else "Comprar"
-				b.BackgroundColor3 = C.green
+				UI.setAfford(b, true, C.green)
 			end
 		end
 	end
@@ -267,9 +265,9 @@ end
 local function productsPage(page: Frame)
 	local player = Players.LocalPlayer
 	local list = UI.scroll(page, UDim2.new(1, 0, 1, -24), UDim2.new())
-	local note = UI.label(page, UDim2.new(1, 0, 0, 20), UDim2.new(0, 0, 1, -20), 12, C.muted)
+	local note = UI.label(page, UDim2.new(1, 0, 0, 20), UDim2.new(0, 0, 1, -20), 13, C.muted)
 	note.Text = "Rebirth zera as moedas. Quem compra não entra no ranking de tempo."
-	UI.fitText(note, 10)
+	UI.fitText(note, 11)
 
 	local coins: { [string]: TextLabel } = {}
 	for i, product in Game.Shop.Products do
@@ -284,12 +282,13 @@ local function productsPage(page: Frame)
 		end
 		if item.ProductId > 0 then
 			button.Text = "Comprar"
-			button.BackgroundColor3 = C.green
+			UI.setAfford(button, true, C.green)
 			fetchPrice(item.ProductId, Enum.InfoType.Product, function(price: number)
 				button.Text = string.format("%d R$", price)
 			end)
 		else
 			button.Text = "Em breve"
+			UI.setAfford(button, false, C.green)
 		end
 	end
 	-- mostra a quantia exata antes da compra
@@ -305,7 +304,7 @@ local function productsPage(page: Frame)
 end
 
 function ShopController.Start()
-	local window = UI.modal("Shop", "Loja", 580, 430, C.orange, "cart")
+	local window = UI.modal("Shop", "Loja", 560, 440, UI.Accent.Shop, "cart")
 	UI.menuButton(3, "cart", "Loja", C.orange, window.toggle)
 	local pages = UI.tabs(window.body, { "Passes", "Produtos", "Impulsos", "Visuais" }, C.orange)
 	passesPage(pages[1])

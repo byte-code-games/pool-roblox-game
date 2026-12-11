@@ -33,7 +33,7 @@ function TutorialController.Start()
 	label.TextScaled = true
 	label.TextWrapped = true -- em tela estreita o passo quebra em 2 linhas em vez de sumir
 	local textLimit = Instance.new("UITextSizeConstraint")
-	textLimit.MaxTextSize = 19
+	textLimit.MaxTextSize = UI.Type.subtitle
 	textLimit.Parent = label
 
 	-- número do passo, para o jogador saber onde está no tutorial
@@ -45,7 +45,7 @@ function TutorialController.Start()
 		Net.FireServer("SkipTutorial")
 	end)
 	skip.AnchorPoint = Vector2.new(1, 0.5)
-	skip.TextSize = 15
+	skip.TextSize = 16
 	skip.Text = "Pular"
 
 	local anchor = Instance.new("Part")
@@ -66,7 +66,7 @@ function TutorialController.Start()
 	beam.Width0 = 0.4
 	beam.Width1 = 1.2
 	beam.FaceCamera = true
-	beam.Color = ColorSequence.new(Color3.fromRGB(255, 230, 60))
+	beam.Color = ColorSequence.new(UI.Colors.gold)
 	beam.Transparency = NumberSequence.new(0.4)
 	beam.Enabled = false
 	beam.Parent = anchor
