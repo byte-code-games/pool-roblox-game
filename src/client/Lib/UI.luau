@@ -4,6 +4,13 @@
 -- com altura mínima de toque. Abas, janelas que se abrem uma de cada vez e o menu
 -- lateral em coluna.
 --
+-- v0.17.3: correções da print do Gustavo — menu lateral dimensionado pelo nº de
+-- botões (o 7º, Piscinas, vazava para fora do cartão e cobria o status de
+-- salvamento), X do modal desenhado com formas (o glifo ✕ não existe na
+-- FredokaOne e o botão fechava vazio), smallButton/primaryButton respeitam a
+-- altura do chamador (forçar 40/48px fazia o botão passar por cima do texto do
+-- cartão) e botão desabilitado com contraste legível.
+--
 -- v0.17.2: polimento moderno e limpo. Tokens completos (UI.Space/Radius/Stroke/
 -- Elevation/Opacity/Duration/Rarity/Accent), dourado único, tipografia fechada
 -- (corpo em GothamMedium, sem contorno preto), botões primário 48px / pequeno 40px,
@@ -50,6 +57,7 @@ UI.Colors = {
 	purple = Color3.fromRGB(165, 90, 245),
 	red = Color3.fromRGB(240, 70, 85),
 	gray = Color3.fromRGB(160, 170, 195),
+	disabled = Color3.fromRGB(122, 136, 168), -- fundo de botão desabilitado (texto branco legível)
 }
 
 UI.Title = Enum.Font.FredokaOne
@@ -74,7 +82,7 @@ UI.Space = { xs = 4, sm = 8, md = 12, lg = 16, xl = 24, xxl = 32 }
 UI.Radius = { sm = 8, md = 12, lg = 16, xl = 20, pill = 999 }
 UI.Stroke = { hairline = 1, thin = 1.5, regular = 2, strong = 2.5, modal = 3 }
 UI.Elevation = { none = 0, card = 1, modal = 2 }
-UI.Opacity = { overlay = 0.6, disabled = 0.4, subtle = 0.6, hint = 0.75 }
+UI.Opacity = { overlay = 0.45, disabled = 0.4, subtle = 0.6, hint = 0.75 }
 UI.Duration = { fast = 0.09, normal = 0.18, slow = 0.3 }
 -- Raridade única: PetModels/StatueModels/EffectsController usam esta tabela
 -- (as três tabelas divergentes foram apagadas).
@@ -240,8 +248,10 @@ end
 -- tocar num botão que não faz nada. É o mesmo padrão que os controladores já usavam
 -- espalhado; centralizado aqui para todas as telas terem o mesmo "desabilitado".
 function UI.setAfford(button: TextButton, can: boolean, active: Color3)
-	button.BackgroundColor3 = if can then active else C.gray
-	button.TextTransparency = if can then 0 else 0.35
+	button.BackgroundColor3 = if can then active else C.disabled
+	button.TextColor3 = C.white
+	-- desabilitado continua legível: quem comunica o estado é a cor, não sumir o texto
+	button.TextTransparency = if can then 0 else 0.12
 	button.TextStrokeTransparency = 1
 	button.Active = can
 end
@@ -494,6 +504,18 @@ local function draw(kind: string, holder: Frame, main: Color3, accent: Color3, s
 		local tip = rect(holder, 0.5, 0.34, 0.4, 0.4, main, 0.2)
 		tip.Rotation = 45
 		disc(holder, 0.5, 0.62, 0.58, main)
+	elseif kind == "x" then
+		-- desenhado com formas: o glifo ✕ não existe na FredokaOne (botão de fechar
+		-- aparecia como um quadrado vermelho vazio)
+		local a = rect(holder, 0.5, 0.5, 0.72, 0.16, main, 0.5)
+		a.Rotation = 45
+		local b = rect(holder, 0.5, 0.5, 0.72, 0.16, main, 0.5)
+		b.Rotation = -45
+	elseif kind == "check" then
+		local a = rect(holder, 0.34, 0.62, 0.42, 0.16, main, 0.5)
+		a.Rotation = 45
+		local b = rect(holder, 0.62, 0.46, 0.62, 0.16, main, 0.5)
+		b.Rotation = -52
 	else
 		-- glifo de texto (★ ◆ ● ▲ ✓ ✕ ⚡ ♥ ♪ ⚙) ou qualquer string que o chamador
 		-- passar: é o caminho de compatibilidade para telas que ainda passam um
@@ -682,14 +704,25 @@ function UI.button(parent: Instance, size: UDim2, position: UDim2, color: Color3
 end
 
 -- Botão primário (48px, ação principal da tela) e pequeno (40px, ação secundária).
--- Os demais botões mantêm a altura que o chamador passou; estes dois fixam a altura
--- no padrão de toque, sem o chamador precisar lembrar do número.
+-- A altura do chamador é respeitada (com um piso de toque): forçar 48/40px por cima
+-- do layout de quem chamou fazia o botão crescer para cima do texto do cartão
+-- (o "Ninguém mora aqui ainda" sumia atrás do ESCOLHER). Sem altura no chamador
+-- (offset 0), vale o token.
+local function buttonHeight(size: UDim2, token: number, floor: number): number
+	if size.Y.Offset <= 0 then
+		return token
+	end
+	return math.max(size.Y.Offset, floor)
+end
+
 function UI.primaryButton(parent: Instance, size: UDim2, position: UDim2, color: Color3, onClick: (() -> ())?): TextButton
-	return UI.button(parent, UDim2.new(size.X.Scale, size.X.Offset, 0, UI.ButtonHeight.primary), position, color, onClick)
+	local h = buttonHeight(size, UI.ButtonHeight.primary, 44)
+	return UI.button(parent, UDim2.new(size.X.Scale, size.X.Offset, 0, h), position, color, onClick)
 end
 
 function UI.smallButton(parent: Instance, size: UDim2, position: UDim2, color: Color3, onClick: (() -> ())?): TextButton
-	return UI.button(parent, UDim2.new(size.X.Scale, size.X.Offset, 0, UI.ButtonHeight.small), position, color, onClick)
+	local h = buttonHeight(size, UI.ButtonHeight.small, 36)
+	return UI.button(parent, UDim2.new(size.X.Scale, size.X.Offset, 0, h), position, color, onClick)
 end
 
 -- Barra de progresso com texto por cima e um emblema de ícone na ponta esquerda.
@@ -729,8 +762,9 @@ function UI.scroll(parent: Instance, size: UDim2, position: UDim2, cell: UDim2?)
 	s.Position = position
 	s.BackgroundTransparency = 1
 	s.BorderSizePixel = 0
-	s.ScrollBarThickness = 8
-	s.ScrollBarImageColor3 = C.ink
+	s.ScrollBarThickness = 6
+	s.ScrollBarImageColor3 = C.gray
+	s.ScrollBarImageTransparency = 0.25
 	s.CanvasSize = UDim2.new()
 	s.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	s.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -916,9 +950,10 @@ function UI.modal(name: string, title: string, width: number, height: number, ac
 			openModal = nil
 		end
 	end
-	local x = UI.smallButton(root, UDim2.fromOffset(40, 40), UDim2.new(1, -48, 0, 8), C.red, close)
-	x.Text = "✕"
-	x.TextSize = UI.Type.subtitle
+	local x = UI.button(root, UDim2.fromOffset(40, 40), UDim2.new(1, -48, 0, 8), C.red, close)
+	x.Text = ""
+	-- X desenhado com formas (o glifo ✕ não renderiza na FredokaOne)
+	UI.icon(x, "x", 20, C.white, C.red, UDim2.fromScale(0.5, 0.5)).AnchorPoint = Vector2.new(0.5, 0.5)
 
 	local function open()
 		if root.Visible then
@@ -955,16 +990,21 @@ function UI.modal(name: string, title: string, width: number, height: number, ac
 end
 
 local menu: Frame? = nil
+local menuCount = 0
+local menuArrange: (() -> ())? = nil
 
 -- Dock do menu: um cartão branco com os botões em coluna única, ícone em cima e legenda
 -- embaixo dentro de cada botão (a legenda não passa da largura do botão). Em tela baixa
 -- (celular deitado) vira 3 colunas, acima do controle de andar.
+-- O tamanho sai do nº de botões (antes era fixo para 6: o 7º, Piscinas, vazava para
+-- fora do cartão e cobria o status de salvamento) e a escala nunca deixa o dock
+-- passar da zona livre entre a carteira (topo) e o status (rodapé).
 local function menuHolder(): Frame
 	if menu then
 		return menu
 	end
 	local gui = UI.screen("Menu", 3)
-	local holder = UI.card(gui, UDim2.fromOffset(80, 440), UDim2.new(0, 12, 0.56, 0))
+	local holder = UI.card(gui, UDim2.fromOffset(80, 80), UDim2.fromOffset(12, 300))
 	holder.AnchorPoint = Vector2.new(0, 0.5)
 	UI.pad(holder, 8, 8, 8, 8)
 	local grid = Instance.new("UIGridLayout")
@@ -972,19 +1012,31 @@ local function menuHolder(): Frame
 	grid.CellPadding = UDim2.fromOffset(8, 8)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = holder
-	local scale = UI.fit(holder)
+	local scale = Instance.new("UIScale")
+	scale.Parent = holder
+	local function arrange()
+		local camera = workspace.CurrentCamera
+		local viewport = if camera then camera.ViewportSize else Vector2.new(1280, 760)
+		local short = viewport.Y < 500
+		local cols = if short then 3 else 1
+		local rows = math.ceil(math.max(menuCount, 1) / cols)
+		local w = 16 + cols * 64 + (cols - 1) * 8
+		local h = 16 + rows * 64 + (rows - 1) * 8
+		holder.Size = UDim2.fromOffset(w, h)
+		if short then
+			scale.Scale = math.min(0.8, (viewport.Y * 0.72) / h)
+			holder.Position = UDim2.new(0, 12, 0, viewport.Y * 0.44)
+		else
+			-- zona livre: abaixo da carteira (~168px) e acima do status (~48px)
+			local available = math.max(viewport.Y - 216, 240)
+			scale.Scale = math.max(math.min(math.clamp(viewport.Y / 760, 0.55, 1.05), available / h), 0.45)
+			holder.Position = UDim2.new(0, 12, 0, 168 + available / 2)
+		end
+	end
+	menuArrange = arrange
+	arrange()
 	local camera = workspace.CurrentCamera
 	if camera then
-		local function arrange()
-			local short = UI.isShort()
-			holder.Size = if short then UDim2.fromOffset(224, 152) else UDim2.fromOffset(80, 440)
-			holder.Position = UDim2.new(0, 12, if short then 0.4 else 0.56, 0)
-			if short then
-				-- botões grandes o bastante para o dedo, sem encolher demais
-				scale.Scale = 0.75
-			end
-		end
-		arrange()
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(arrange)
 	end
 	menu = holder
@@ -995,16 +1047,21 @@ end
 -- um caractere solto (como "⚙") ainda funciona como glifo, para compatibilidade.
 -- Retorna a função que liga o aviso "!" no canto.
 function UI.menuButton(order: number, icon: string, caption: string, color: Color3, onClick: () -> ()): (boolean) -> ()
-	local b = UI.button(menuHolder(), UDim2.fromOffset(64, 64), UDim2.new(), color, onClick)
+	local holder = menuHolder()
+	menuCount += 1
+	local b = UI.button(holder, UDim2.fromOffset(64, 64), UDim2.new(), color, onClick)
 	b.LayoutOrder = order
-	UI.icon(b, icon, 30, C.white, color, UDim2.new(0.5, 0, 0, 6)).AnchorPoint = Vector2.new(0.5, 0)
-	local captionLabel = UI.outlined(b, UDim2.new(1, -4, 0, 16), UDim2.new(0, 2, 1, -18), UI.Type.caption)
+	UI.icon(b, icon, 28, C.white, color, UDim2.new(0.5, 0, 0, 5)).AnchorPoint = Vector2.new(0.5, 0)
+	local captionLabel = UI.outlined(b, UDim2.new(1, -4, 0, 18), UDim2.new(0, 2, 1, -21), UI.Type.caption)
 	captionLabel.Text = caption
 	UI.fitText(captionLabel, 11)
-	local badge = UI.frame(b, UDim2.fromOffset(22, 22), UDim2.new(1, -12, 0, -6), C.red, 11)
+	local badge = UI.frame(b, UDim2.fromOffset(22, 22), UDim2.new(1, -16, 0, -5), C.red, 11)
 	UI.stroke(badge, C.white, 2)
 	UI.outlined(badge, UDim2.fromScale(1, 1), UDim2.new(), 15).Text = "!"
 	badge.Visible = false
+	if menuArrange then
+		menuArrange()
+	end
 	return function(on: boolean)
 		badge.Visible = on
 	end

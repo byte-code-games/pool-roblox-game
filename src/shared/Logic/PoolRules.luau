@@ -147,9 +147,14 @@ function PoolRules.collect(pool: Pool, x: number, z: number, radius: number, amo
 		return 0, changed
 	end
 
-	-- o desnível da cratera é proporcional à altura média das colunas: sem isso, numa piscina de
-	-- 1 milhão de itens o desnível de alguns itens não faria o centro descer mais que a borda
+	-- o desnível da cratera é medido em CAMADAS desenhadas, não em itens crus: a pilha
+	-- desenhada tem ~40 camadas em qualquer fase, então uma camada vale average/40 itens.
+	-- Antes o desnível era proporcional à coluna inteira e a coleta abria um buraco
+	-- estreito e fundo, com o resto da piscina parado na altura máxima — a sensação era
+	-- de que os itens não sumiam nem a pilha afundava. Agora o cone é largo: a área ao
+	-- alcance desce junta, o centro só um pouco mais que a borda.
 	local average = if #pool.active > 0 then pool.total / #pool.active else 0
+	local layerItems = math.max(1, average / 40)
 	local near: { { i: number, d: number, off: number } } = {}
 	-- a meia célula extra garante que a coluna sob o jogador sempre conta
 	local reach = radius + pool.cellSize / 2
@@ -158,7 +163,7 @@ function PoolRules.collect(pool: Pool, x: number, z: number, radius: number, amo
 			local cx, cz = PoolRules.cellCenter(pool, i)
 			local d = (cx - x) ^ 2 + (cz - z) ^ 2
 			if anywhere or d <= reach * reach then
-				table.insert(near, { i = i, d = d, off = DIG_SLOPE * average * math.sqrt(d) / pool.cellSize })
+				table.insert(near, { i = i, d = d, off = DIG_SLOPE * layerItems * math.sqrt(d) / pool.cellSize })
 			end
 		end
 	end
@@ -200,10 +205,14 @@ function PoolRules.collect(pool: Pool, x: number, z: number, radius: number, amo
 end
 
 -- Escorrimento: enquanto uma coluna estiver mais de `maxStep` itens acima de uma vizinha ATIVA, o
--- item do topo rola para a vizinha mais baixa. Faz no máximo `maxMoves` por chamada, então o monte
--- desmorona aos poucos. Move 1 item por vez (contagem real). Retorna os movimentos em pares
--- (origem, destino), na ordem em que aconteceram.
-function PoolRules.settle(pool: Pool, maxStep: number, maxMoves: number): { number }
+-- topo rola para a vizinha mais baixa. Faz no máximo `maxMoves` por chamada, então o monte
+-- desmorona aos poucos. Cada movimento leva até `chunk` itens de uma vez (padrão 1): nas
+-- piscinas grandes o servidor passa chunk = renderUnit (uma camada desenhada), senão escorrer
+-- 15 itens por tick numa piscina de 250 mil não fazia a pilha afundar nunca. A contagem
+-- continua real — o bloco é só quantos itens rolam juntos. Retorna os movimentos em trios
+-- (origem, destino, quantidade), na ordem em que aconteceram.
+function PoolRules.settle(pool: Pool, maxStep: number, maxMoves: number, chunk: number?): { number }
+	local block = math.max(1, math.floor(chunk or 1))
 	local moves: { number } = {}
 	local cells = pool.cells
 	local counts = pool.counts
@@ -236,10 +245,13 @@ function PoolRules.settle(pool: Pool, maxStep: number, maxMoves: number): { numb
 					target, low = i + cells, counts[i + cells]
 				end
 				if target ~= 0 then
-					counts[i] -= 1
-					counts[target] += 1
+					-- no máximo metade do excesso: o bloco nunca passa do ponto e volta
+					local amount = math.min(block, math.ceil((height - maxStep - low) / 2))
+					counts[i] -= amount
+					counts[target] += amount
 					table.insert(moves, i)
 					table.insert(moves, target)
+					table.insert(moves, amount)
 					made += 1
 					moved = true
 					if made >= maxMoves then

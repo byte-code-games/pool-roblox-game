@@ -125,14 +125,38 @@ return function(test: (string, () -> ()) -> ())
 		pool.remaining, pool.total = 50, 50
 		local before = table.clone(pool.counts)
 		local moves = PoolRules.settle(pool, 1, 7)
-		assert(#moves == 14)
-		for i = 1, #moves, 2 do
-			before[moves[i]] -= 1
-			before[moves[i + 1]] += 1
+		assert(#moves == 21) -- trios (origem, destino, quantidade)
+		for i = 1, #moves, 3 do
+			before[moves[i]] -= moves[i + 2]
+			before[moves[i + 1]] += moves[i + 2]
 		end
 		for i = 1, 64 do
 			assert(before[i] == pool.counts[i])
 		end
+	end)
+
+	test("escorrimento em blocos: uma camada desenhada rola de uma vez, sem criar item", function()
+		-- piscina grande: coluna com 4600 itens ao lado de uma vazia, chunk de 12
+		-- (uma camada desenhada da fase 6) tem que mover blocos, não 1 item por vez
+		local pool = PoolRules.new(8, 1, 0)
+		pool.counts[28] = 4600
+		pool.remaining, pool.total = 4600, 4600
+		local moves = PoolRules.settle(pool, 48, 15, 12)
+		assert(#moves == 45, "15 movimentos em trios: " .. #moves)
+		local moved = 0
+		for i = 1, #moves, 3 do
+			assert(moves[i + 2] >= 1 and moves[i + 2] <= 12, "bloco fora do tamanho: " .. moves[i + 2])
+			moved += moves[i + 2]
+		end
+		assert(moved > 15, "em blocos tem que escorrer bem mais que 1 item por movimento")
+		assert(sum(pool.counts) == 4600 and pool.remaining == 4600)
+		-- e estabiliza sem oscilar: repetir até parar mantém a soma e o degrau
+		local rounds = 0
+		while #PoolRules.settle(pool, 48, 100, 12) > 0 do
+			rounds += 1
+			assert(rounds < 1000, "não estabilizou")
+		end
+		assert(sum(pool.counts) == 4600)
 	end)
 
 	test("piscina nova não escorre", function()

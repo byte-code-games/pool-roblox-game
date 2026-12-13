@@ -32,9 +32,9 @@ local PoolController = {}
 local SIZE = Game.Pool.CellSize
 local LAYER = Game.Pool.LayerHeight
 local DIAMETER = SIZE * 1.1
-local FLYING_LIMIT = 6 -- itens sendo sugados por atualização
 -- celular (só toque) fica sem os detalhes para não pesar
 local DETAILED = not (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
+local FLYING_LIMIT = if DETAILED then 12 else 6 -- itens voando para o sugador por atualização
 -- camadas desenhadas a partir do topo; abaixo delas um enchimento escuro tampa o que sobrar de fresta.
 -- Este é o limite real de desenho: mesmo com 1 milhão de itens, cada coluna tem no máximo
 -- DRAWN_LAYERS Parts de bolinha + 1 enchimento + 1 apoio.
@@ -53,9 +53,19 @@ local drawn: { { [number]: BasePart } } = {} -- drawn[coluna][nível]
 local supports: { BasePart } = {}
 local theme: any = nil
 local origin = Vector3.zero -- centro da piscina, na altura do fundo
-local others: { [number]: BasePart } = {}
 local myPlot: number? = nil
 local built = ""
+type OtherItem = { part: BasePart, x: number, z: number, dy: number, rotation: CFrame }
+type OtherPool = {
+	block: BasePart,
+	folder: Folder,
+	items: { OtherItem },
+	key: string,
+	depth: number,
+	surfaceY: number,
+	targetY: number,
+}
+local otherPools: { [number]: OtherPool } = {}
 local grid: any = nil -- grade só para converter célula em posição (PoolRules.cellCenter)
 
 type Roll = { from: CFrame, to: Vector3, age: number, duration: number, axis: Vector3 }
@@ -209,7 +219,7 @@ local function clearOwn()
 	table.clear(drawn)
 	table.clear(supports)
 	table.clear(fillers)
-	table.clear(others)
+	table.clear(otherPools)
 	table.clear(rolling)
 	table.clear(pushed)
 	table.clear(settling)
@@ -319,21 +329,22 @@ local function neighbors(cell: number): { number }
 	return list
 end
 
--- O servidor disse quem escorreu para onde: cada movimento é 1 ITEM. A bolinha desenhada só rola
--- quando o movimento cruza a fronteira de uma bolinha (itens[from] ou itens[to] muda de
--- ceil(itens/renderUnit)); dentro da mesma bolinha, o escorrimento é invisível — e é isso que
--- mantém as contagens desenhadas exatas em vez de derivarem com o tempo.
+-- O servidor disse quem escorreu para onde: cada movimento é um bloco de itens (trios
+-- origem/destino/quantidade; o bloco é uma camada desenhada nas piscinas grandes). A bolinha
+-- desenhada só rola quando o movimento cruza a fronteira de uma bolinha (itens[from] ou
+-- itens[to] muda de ceil(itens/renderUnit)); dentro da mesma bolinha, o escorrimento é
+-- invisível — e é isso que mantém as contagens desenhadas exatas em vez de derivarem.
 local function onFlow(moves: { number })
 	if not myPlot or #supports == 0 then
 		return
 	end
 	local flow = theme.Flow
 	local dirty: { [number]: boolean } = {}
-	for i = 1, #moves, 2 do
-		local from, to = moves[i], moves[i + 1]
+	for i = 1, #moves, 3 do
+		local from, to, amount = moves[i], moves[i + 1], moves[i + 2] or 1
 		if items[from] and items[from] > 0 then
-			items[from] -= 1
-			items[to] += 1
+			items[from] -= amount
+			items[to] += amount
 			local newFrom = math.ceil(items[from] / renderUnit)
 			local newTo = math.ceil(items[to] / renderUnit)
 			if newFrom < counts[from] and newTo > counts[to] then
@@ -356,7 +367,7 @@ local function onFlow(moves: { number })
 				rolling[item] = {
 					from = item.CFrame,
 					to = target,
-					age = -((i // 2) % 5) * 0.03, -- não caem todos no mesmo instante
+					age = -((i // 3) % 5) * 0.03, -- não caem todos no mesmo instante
 					duration = flow.Seconds,
 					axis = axis,
 				}
@@ -474,8 +485,13 @@ function PoolController.SurfaceY(cell: number): number
 	return origin.Y + (counts[cell] or 0) * LAYER
 end
 
-local function otherBlock(plotIndex: number): BasePart
-	local existing = others[plotIndex]
+-- Piscinas dos outros: enchimento escuro com uma camada de itens de verdade do tema
+-- por cima, no formato da piscina do dono, afundando conforme ele limpa. Antes era um
+-- bloco liso de uma cor só (a piscina do amigo parecia uma laje vazia, sem item
+-- nenhum). Os itens são amostrados (1 a cada 2 células, maiores) e só existem nas
+-- piscinas perto do jogador, para não pesar: longe, fica só o enchimento.
+local function otherPool(plotIndex: number): OtherPool
+	local existing = otherPools[plotIndex]
 	if existing then
 		return existing
 	end
@@ -483,32 +499,113 @@ local function otherBlock(plotIndex: number): BasePart
 	block.CanCollide = true -- dá para andar por cima da piscina dos outros, em vez de atravessar
 	block.Material = Enum.Material.SmoothPlastic
 	block.Parent = folder
-	others[plotIndex] = block
-	return block
+	local itemsFolder = Instance.new("Folder")
+	itemsFolder.Name = "OtherPoolItems"
+	itemsFolder.Parent = folder
+	local pool: OtherPool = {
+		block = block,
+		folder = itemsFolder,
+		items = {},
+		key = "",
+		depth = 0,
+		surfaceY = 0,
+		targetY = 0,
+	}
+	otherPools[plotIndex] = pool
+	return pool
 end
 
--- Piscinas dos outros: um bloco com a altura do que ainda falta. É um bloco quadrado aproximado,
--- no tamanho da grade da fase do dono; o formato exato só aparece na própria piscina.
+local function buildOtherItems(pool: OtherPool, info: any, plot: any)
+	pool.folder:ClearAllChildren()
+	table.clear(pool.items)
+	local otherTheme = Rules.theme(info.phase)
+	local gridSize = PoolShapes.gridSizeForPhase(info.phase)
+	local otherMask = PoolShapes.mask(PoolShapes.shapeForPhase(info.phase, info.rebirths or 0), gridSize)
+	local step = if DETAILED then 2 else 3
+	local diameter = SIZE * step * 1.08
+	local half = gridSize * SIZE / 2
+	for row = 1, gridSize, step do
+		for col = 1, gridSize, step do
+			if not PoolShapes.contains(otherMask, col, row) then
+				continue
+			end
+			local cell = (row - 1) * gridSize + col
+			local rng = Random.new(info.plot * 100000 + cell)
+			local x = (col - 0.5) * SIZE - half + rng:NextNumber(-0.3, 0.3)
+			local z = (row - 0.5) * SIZE - half + rng:NextNumber(-0.3, 0.3)
+			local dy = rng:NextNumber(-0.45, -0.1)
+			local part = Items.create(pool.folder, otherTheme, Vector3.new(plot.x + x, pool.surfaceY + dy, plot.z + z), diameter, rng)
+			-- detalhe em metade dos itens (cristal, em todos: sem a ponta vira um bloco)
+			if DETAILED and (otherTheme.Item == "cristais" or cell % 2 == 0) then
+				Items.decorate(part, otherTheme, Random.new(info.plot * 100000 + cell + 7))
+			end
+			table.insert(pool.items, { part = part, x = plot.x + x, z = plot.z + z, dy = dy, rotation = part.CFrame.Rotation })
+		end
+	end
+end
+
+local function placeOther(pool: OtherPool)
+	local height = math.max(0.1, pool.surfaceY + pool.depth - 1)
+	pool.block.Size = Vector3.new(pool.block.Size.X, height, pool.block.Size.Z)
+	pool.block.Position = Vector3.new(pool.block.Position.X, -pool.depth + height / 2, pool.block.Position.Z)
+	for _, item in pool.items do
+		item.part:PivotTo(CFrame.new(item.x, pool.surfaceY + item.dy, item.z) * item.rotation)
+	end
+end
+
+-- A superfície dos outros afunda deslizando até a altura nova, sem pular a cada resumo.
+local function animateOthers(dt: number)
+	for _, pool in otherPools do
+		local gap = pool.targetY - pool.surfaceY
+		if math.abs(gap) > 0.01 then
+			pool.surfaceY += math.clamp(gap, -dt * 6, dt * 6)
+			placeOther(pool)
+		end
+	end
+end
+
 local function onPools(list: { any })
 	local present: { [number]: boolean } = {}
+	local character = localPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	for _, info in list do
 		if info.userId ~= localPlayer.UserId then
 			present[info.plot] = true
 			local plot = Layout.plot(Game, info.plot)
-			local size = PoolShapes.gridSizeForPhase(info.phase) * SIZE
+			local gridSize = PoolShapes.gridSizeForPhase(info.phase)
 			local depth = Rules.phaseDepth(info.phase, info.rebirths or 0)
-			local height = math.max(0.1, depth * info.fraction)
-			local block = otherBlock(info.plot)
+			local fraction = math.clamp(info.fraction or 0, 0, 1)
+			local pool = otherPool(info.plot)
+			pool.depth = depth
+			pool.targetY = -depth + depth * fraction
+			if pool.key == "" then
+				pool.surfaceY = pool.targetY -- primeira vez: já nasce no lugar
+			end
 			local rgb = Rules.theme(info.phase).Colors[1]
-			block.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
-			block.Size = Vector3.new(size - 4.2, height, size - 4.2)
-			block.Position = Vector3.new(plot.x, -depth + height / 2, plot.z)
+			pool.block.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3]):Lerp(Color3.new(0, 0, 0), 0.3)
+			pool.block.Size = Vector3.new(gridSize * SIZE - 4.2, pool.block.Size.Y, gridSize * SIZE - 4.2)
+			pool.block.Position = Vector3.new(plot.x, pool.block.Position.Y, plot.z)
+			-- itens só nas piscinas perto (e com item sobrando); longe fica o enchimento
+			local near = root == nil
+				or (Vector3.new(plot.x, root.Position.Y, plot.z) - root.Position).Magnitude < 230
+			local key = string.format("%d:%d:%s", info.phase, info.rebirths or 0, if near and fraction > 0.005 then "items" else "bare")
+			if key ~= pool.key then
+				pool.key = key
+				if near and fraction > 0.005 then
+					buildOtherItems(pool, info, plot)
+				else
+					pool.folder:ClearAllChildren()
+					table.clear(pool.items)
+				end
+			end
+			placeOther(pool)
 		end
 	end
-	for index, block in others do
+	for index, pool in otherPools do
 		if not present[index] then
-			block:Destroy()
-			others[index] = nil
+			pool.block:Destroy()
+			pool.folder:Destroy()
+			otherPools[index] = nil
 		end
 	end
 end
@@ -530,6 +627,7 @@ function PoolController.Start()
 		animateSupports(dt)
 		animateRolls(dt)
 		animatePush(dt)
+		animateOthers(dt)
 	end)
 	Net.OnClientEvent("Pools", onPools)
 end

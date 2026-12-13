@@ -359,9 +359,13 @@ local function step(player: Player, state: GameRules.State, dt: number)
 	player:SetAttribute("Sucking", sucking) -- os clientes ligam o redemoinho do sugador
 	player:SetAttribute("VacuumNear", vacuumNear) -- 0..1: o som do aspirador liga por perto
 
-	-- o que ficou alto demais escorre para o buraco, no jeito de cada tema
+	-- o que ficou alto demais escorre para o buraco, no jeito de cada tema.
+	-- Step/Moves do tema são em camadas desenhadas: multiplicar pelo renderUnit faz
+	-- uma camada rolar de uma vez em qualquer fase (antes eram 15 itens crus por
+	-- tick, e numa piscina de 250 mil a pilha nunca afundava nem escorria).
 	local flow = Rules.theme(state.phase).Flow
-	local moves = PoolRules.settle(state.pool, flow.Step, flow.Moves)
+	local unit = Rules.renderUnit(state.phase, state.rebirths)
+	local moves = PoolRules.settle(state.pool, flow.Step * unit, flow.Moves * 3, unit)
 	if #moves > 0 then
 		Net.FireClient("PoolFlow", player, moves)
 	end

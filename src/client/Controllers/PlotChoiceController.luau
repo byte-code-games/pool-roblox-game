@@ -7,6 +7,11 @@
 -- os botões de teleporte ("Voltar ao centro" / "Voltar à minha piscina"). O menu pode
 -- ser reaberto a qualquer momento pelo botão "Piscinas" do menu lateral.
 -- Só usa as funções existentes de UI.luau, sem mudar nenhuma assinatura.
+--
+-- v0.17.3: card redesenhado (selo Livre/Ocupada/Sua piscina, dono em linha própria
+-- acima do botão, sem nada cortado atrás do ESCOLHER) e modal mais alto, com a
+-- grade mostrando 3 fileiras inteiras — a 4ª só aparece rolando, nunca cortada
+-- pelo rodapé.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,28 +25,33 @@ local PlotChoiceController = {}
 local C = UI.Colors
 local me = Players.LocalPlayer
 
-local window = UI.modal("PlotChoice", "Escolha sua piscina", 640, 480, UI.Accent.Plots, "home")
+-- 532 de altura: status (28) + grade de 3 fileiras inteiras (356) + rodapé (48),
+-- com respiro entre eles. A largura 640 é o tamanho L do sistema de modais.
+local window = UI.modal("PlotChoice", "Escolha sua piscina", 640, 532, UI.Accent.Plots, "home")
 local body = window.body
 
-local status = UI.label(body, UDim2.new(1, 0, 0, 30), UDim2.new(), 16, C.ink, UI.Body)
+local status = UI.label(body, UDim2.new(1, 0, 0, 28), UDim2.new(), 16, C.ink, UI.Body)
 status.Text = "Escolha uma piscina livre para começar."
+UI.fitText(status, 11)
 
-local grid = UI.scroll(body, UDim2.new(1, 0, 0, 310), UDim2.fromOffset(0, 38), UDim2.fromOffset(272, 118))
+local grid = UI.scroll(body, UDim2.new(1, 0, 0, 356), UDim2.fromOffset(0, 34), UDim2.fromOffset(292, 108))
 
-local homeButton = UI.button(body, UDim2.new(0.5, -8, 0, 44), UDim2.new(0, 0, 1, -48), C.aqua, function()
+local homeButton = UI.primaryButton(body, UDim2.new(0.5, -8, 0, 48), UDim2.new(0, 0, 1, -48), C.aqua, function()
 	Net.FireServer("GoHome")
 	window.close()
 end)
 homeButton.Text = "Voltar à minha piscina"
 homeButton.TextSize = 18
+UI.fitText(homeButton, 11)
 UI.attachIcon(homeButton, "home", 22, C.white, C.aqua)
 
-local plazaButton = UI.button(body, UDim2.new(0.5, -8, 0, 44), UDim2.new(0.5, 8, 1, -48), C.blue, function()
+local plazaButton = UI.primaryButton(body, UDim2.new(0.5, -8, 0, 48), UDim2.new(0.5, 8, 1, -48), C.blue, function()
 	Net.FireServer("GoPlaza")
 	window.close()
 end)
 plazaButton.Text = "Voltar ao centro"
 plazaButton.TextSize = 18
+UI.fitText(plazaButton, 11)
 UI.attachIcon(plazaButton, "star", 22, C.white, C.blue)
 
 -- Estado: lotes ocupados ({ [i] = userId }), progresso ({ [i] = { phase, fraction } }),
@@ -53,12 +63,17 @@ local pending = false
 
 type Card = {
 	frame: Frame,
-	icon: Frame,
+	stroke: UIStroke,
+	pill: Frame,
 	title: TextLabel,
 	state: TextLabel,
 	owner: TextLabel,
 	button: TextButton,
 }
+
+-- Fundo do cartão por estado: a sua piscina se destaca, a ocupada apaga um pouco.
+local TINT_MINE = Color3.fromRGB(214, 244, 222)
+local TINT_OCCUPIED = Color3.fromRGB(233, 237, 248)
 
 local cards: { Card } = {}
 
@@ -84,7 +99,10 @@ local function render()
 		if mine then
 			card.title.Text = string.format("PISCINA %d", i)
 			card.state.Text = "Sua piscina"
-			card.state.TextColor3 = C.green
+			card.pill.BackgroundColor3 = C.green
+			card.frame.BackgroundColor3 = TINT_MINE
+			card.stroke.Color = C.green
+			card.stroke.Thickness = UI.Stroke.strong
 			card.owner.Text = "Você mora aqui"
 			card.button.Text = "SUA PISCINA"
 			UI.setAfford(card.button, false, C.green)
@@ -93,7 +111,10 @@ local function render()
 			local detail = info[i]
 			card.title.Text = string.format("PISCINA %d", i)
 			card.state.Text = "Ocupada"
-			card.state.TextColor3 = C.red
+			card.pill.BackgroundColor3 = C.red
+			card.frame.BackgroundColor3 = TINT_OCCUPIED
+			card.stroke.Color = C.line
+			card.stroke.Thickness = UI.Stroke.thin
 			card.owner.Text = if detail
 				then string.format("%s · Fase %d · %d%% limpa", ownerName(userId), detail.phase, math.floor((1 - detail.fraction) * 100))
 				else ownerName(userId)
@@ -103,7 +124,10 @@ local function render()
 		else
 			card.title.Text = string.format("PISCINA %d", i)
 			card.state.Text = "Livre"
-			card.state.TextColor3 = C.green
+			card.pill.BackgroundColor3 = C.green
+			card.frame.BackgroundColor3 = C.card
+			card.stroke.Color = C.line
+			card.stroke.Thickness = UI.Stroke.thin
 			card.owner.Text = if myPlot then "Você já tem uma piscina" else "Ninguém mora aqui ainda"
 			if myPlot or pending then
 				card.button.Text = "ESCOLHER"
@@ -128,17 +152,24 @@ local function render()
 end
 
 for i = 1, Game.Server.Plots do
+	-- Cartão 292x108: emblema + título e selo de estado na mesma linha, dono na
+	-- linha de baixo e o botão no rodapé, cada um com o seu espaço (antes o dono
+	-- ficava atrás do botão).
 	local card = UI.frame(grid, UDim2.new(), UDim2.new(), C.card, 16)
 	card.LayoutOrder = i
-	local icon = UI.icon(card, "home", 40, C.blue, C.white, UDim2.fromOffset(10, 10))
-	local title = UI.label(card, UDim2.new(1, -60, 0, 26), UDim2.fromOffset(58, 10), 20, C.ink, UI.Title)
+	local stroke = UI.stroke(card, C.line, UI.Stroke.thin)
+	UI.badge(card, 38, UDim2.fromOffset(10, 10), C.blue, "home")
+	local title = UI.label(card, UDim2.new(1, -160, 0, 24), UDim2.fromOffset(56, 12), 19, C.ink, UI.Title)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.Text = string.format("PISCINA %d", i)
-	local state = UI.label(card, UDim2.new(1, -60, 0, 22), UDim2.fromOffset(58, 36), 15, C.muted, UI.Body)
-	state.TextXAlignment = Enum.TextXAlignment.Left
-	local owner = UI.label(card, UDim2.new(1, -20, 0, 20), UDim2.fromOffset(10, 62), 15, C.muted, UI.Body)
+	UI.fitText(title, 11)
+	local pill = UI.frame(card, UDim2.fromOffset(86, 24), UDim2.new(1, -96, 0, 12), C.green, 12)
+	local state = UI.outlined(pill, UDim2.new(1, -8, 1, 0), UDim2.fromOffset(4, 0), UI.Type.caption)
+	UI.fitText(state, 11)
+	local owner = UI.label(card, UDim2.new(1, -66, 0, 18), UDim2.fromOffset(56, 38), 14, C.muted, UI.Body)
 	owner.TextXAlignment = Enum.TextXAlignment.Left
-	local button = UI.smallButton(card, UDim2.new(1, -20, 0, 34), UDim2.new(0, 10, 1, -44), C.blue, function()
+	UI.fitText(owner, 11)
+	local button = UI.smallButton(card, UDim2.new(1, -20, 0, 40), UDim2.new(0, 10, 1, -48), C.blue, function()
 		if pending or myPlot then
 			return
 		end
@@ -149,7 +180,7 @@ for i = 1, Game.Server.Plots do
 	end)
 	button.Text = "ESCOLHER"
 	button.TextSize = 16
-	cards[i] = { frame = card, icon = icon, title = title, state = state, owner = owner, button = button }
+	cards[i] = { frame = card, stroke = stroke, pill = pill, title = title, state = state, owner = owner, button = button }
 end
 
 local function parseList(list: any): { [number]: number }

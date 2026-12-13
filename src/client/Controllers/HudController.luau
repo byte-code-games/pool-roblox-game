@@ -189,9 +189,14 @@ function HudController.Start()
 		end
 	end)
 
-	-- no canto de baixo: se o progresso está sendo salvo
-	local statusDot = UI.frame(gui, UDim2.fromOffset(12, 12), UDim2.new(0, 14, 1, -24), C.green, 6)
-	local status = UI.outlined(gui, UDim2.fromOffset(360, 22), UDim2.new(0, 32, 1, -28), 15)
+	-- no canto de baixo: se o progresso está sendo salvo, numa pílula escura
+	-- própria (antes era texto branco solto sobre a grama, ilegível e cortado
+	-- pelo botão Piscinas que vazava do menu)
+	local statusPill = UI.frame(gui, UDim2.fromOffset(316, 30), UDim2.new(0, 12, 1, -42), C.ink, 15)
+	statusPill.BackgroundTransparency = 0.35
+	local statusDot = UI.frame(statusPill, UDim2.fromOffset(12, 12), UDim2.new(0, 12, 0.5, -6), C.green, 6)
+	local status = UI.outlined(statusPill, UDim2.new(1, -40, 1, 0), UDim2.fromOffset(32, 0), 14)
+	status.Font = UI.Body
 	status.TextXAlignment = Enum.TextXAlignment.Left
 	UI.fitText(status, 11)
 
