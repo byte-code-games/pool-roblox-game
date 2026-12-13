@@ -116,7 +116,8 @@ local function inventoryPage(page: Frame): (any) -> ()
 	local selected: string? = nil
 	local shownKey: string? = nil
 
-	local place = UI.smallButton(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -84), C.green, function()
+	local place: TextButton
+	place = UI.smallButton(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -84), C.green, function()
 		if not selected then
 			return
 		end
@@ -131,7 +132,8 @@ local function inventoryPage(page: Frame): (any) -> ()
 	place.Text = "Colocar no pedestal"
 	place.TextSize = 16
 	UI.fitText(place, 11)
-	local fuse = UI.smallButton(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -42), C.gold, function()
+	local fuse: TextButton
+	fuse = UI.smallButton(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -42), C.gold, function()
 		if selected then
 			UI.flash(fuse)
 			Net.FireServer("FuseStatue", selected)
@@ -321,7 +323,8 @@ local function fusePage(page: Frame): (any) -> ()
 				local label = UI.label(frame, UDim2.new(1, -180, 0, 24), UDim2.fromOffset(12, 16), 16, C.ink, UI.Title)
 				label.TextXAlignment = Enum.TextXAlignment.Left
 				UI.fitText(label, 11)
-				local button = UI.button(frame, UDim2.fromOffset(150, 40), UDim2.new(1, -162, 0, 8), C.gold, function()
+				local button: TextButton
+				button = UI.button(frame, UDim2.fromOffset(150, 40), UDim2.new(1, -162, 0, 8), C.gold, function()
 					UI.flash(button)
 					Net.FireServer("FuseStatue", key)
 				end)

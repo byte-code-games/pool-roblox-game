@@ -39,7 +39,8 @@ function MissionController.Start()
 		UI.icon(box, "gem", 22, C.aqua, C.white, UDim2.new(0.5, 0, 0, 24)).AnchorPoint = Vector2.new(0.5, 0)
 		UI.label(box, UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 42), 16, C.ink, UI.Title).Text = tostring(gems)
 	end
-	local claimDaily = UI.primaryButton(daily, UDim2.new(1, -16, 0, 44), UDim2.fromOffset(8, 110), C.green, function()
+	local claimDaily: TextButton
+	claimDaily = UI.primaryButton(daily, UDim2.new(1, -16, 0, 44), UDim2.fromOffset(8, 110), C.green, function()
 		UI.pulse(daily)
 		UI.flash(claimDaily)
 		Net.FireServer("ClaimDaily")
@@ -56,7 +57,8 @@ function MissionController.Start()
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		UI.fitText(name, 11)
 		local bar = UI.bar(row, UDim2.new(1, -168, 0, 22), UDim2.fromOffset(12, 42), C.pink, "check")
-		local claim = UI.primaryButton(row, UDim2.fromOffset(132, 48), UDim2.new(1, -142, 0, 13), C.gray, function()
+		local claim: TextButton
+		claim = UI.primaryButton(row, UDim2.fromOffset(132, 48), UDim2.new(1, -142, 0, 13), C.gray, function()
 			UI.pulse(row)
 			UI.flash(claim)
 			Net.FireServer("ClaimMission", i)

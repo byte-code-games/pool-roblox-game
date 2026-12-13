@@ -241,7 +241,8 @@ local function collectionPage(page: Frame): (any) -> ()
 			Net.FireServer("EquipPet", selected, true)
 		end
 	end)
-	local fuse = UI.smallButton(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -42), C.gold, function()
+	local fuse: TextButton
+	fuse = UI.smallButton(side, UDim2.new(1, -20, 0, 36), UDim2.new(0, 10, 1, -42), C.gold, function()
 		if selected then
 			UI.flash(fuse)
 			Net.FireServer("FusePet", selected)
@@ -393,7 +394,8 @@ local function eggsPage(page: Frame): (any) -> ()
 			chance.Text = option.Chance .. "%"
 			UI.fitText(chance, 11)
 		end
-		local buy = UI.primaryButton(card, UDim2.new(1, -20, 0, 46), UDim2.new(0, 10, 1, -56), C.green, function()
+		local buy: TextButton
+		buy = UI.primaryButton(card, UDim2.new(1, -20, 0, 46), UDim2.new(0, 10, 1, -56), C.green, function()
 			UI.pulse(card)
 			UI.flash(buy)
 			Net.FireServer("HatchEgg", egg.Id)

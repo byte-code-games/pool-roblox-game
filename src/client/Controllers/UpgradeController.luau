@@ -42,7 +42,8 @@ function UpgradeController.Start()
 		local effect = UI.label(row, UDim2.new(1, -212, 0, 20), UDim2.fromOffset(76, 40), 13, C.muted)
 		effect.TextXAlignment = Enum.TextXAlignment.Left
 		UI.fitText(effect, 11)
-		local buy = UI.primaryButton(row, UDim2.fromOffset(120, 48), UDim2.new(1, -130, 0, 12), C.gray, function()
+		local buy: TextButton
+		buy = UI.primaryButton(row, UDim2.fromOffset(120, 48), UDim2.new(1, -130, 0, 12), C.gray, function()
 			UI.pulse(row)
 			UI.flash(buy)
 			Net.FireServer("BuyUpgrade", def.Id)

@@ -244,7 +244,10 @@ function UI.popIn(target: GuiObject, from: number?)
 end
 
 -- Clarão rápido num botão (compra/venda/resgate): pisca branco e volta à cor.
-function UI.flash(button: TextButton)
+function UI.flash(button: TextButton?)
+	if not button then
+		return -- efeito visual nunca pode quebrar a ação do botão
+	end
 	local original = button.BackgroundColor3
 	button.BackgroundColor3 = C.white
 	task.delay(0.09, function()

@@ -481,6 +481,34 @@ local function pushNearPlayer()
 			end
 		end
 	end
+	-- piscina do vizinho: a mesma física para quem anda nela (v0.17.7)
+	for _, pool in otherPools do
+		for _, entry in pool.items do
+			local item = entry.part
+			if not pushed[item] and not rolling[item] then
+				local dx = entry.x - root.Position.X
+				local dz = entry.z - root.Position.Z
+				if dx * dx + dz * dz < reach * reach then
+					local rest = Vector3.new(entry.x, pool.surfaceY + entry.dy, entry.z)
+					if math.abs(rest.Y - (root.Position.Y - 2)) < 3 then
+						local away = Vector3.new(dx, 0, dz)
+						local distance = away.Magnitude
+						local direction = if distance > 0.05 then away.Unit else Vector3.xAxis
+						local strength = (1 - distance / reach) * flow.Push
+						pushed[item] = {
+							pos = item.Position,
+							vel = direction * (3 + strength * 7) + Vector3.new(0, 2 + strength * 5, 0),
+							rest = rest,
+							axis = Vector3.yAxis:Cross(direction),
+							angle = 0,
+							base = entry.rotation,
+							age = 0,
+						}
+					end
+				end
+			end
+		end
+	end
 end
 
 local function animatePhysics(dt: number)
@@ -693,7 +721,13 @@ local function placeOther(pool: OtherPool)
 		filler.part.Position = Vector3.new(filler.x, -pool.depth + height / 2, filler.z)
 	end
 	for _, item in pool.items do
-		item.part:PivotTo(CFrame.new(item.x, pool.surfaceY + item.dy, item.z) * item.rotation)
+		local body = pushed[item.part]
+		if body then
+			-- em física: o lugar de descanso afunda junto com a superfície
+			body.rest = Vector3.new(item.x, pool.surfaceY + item.dy, item.z)
+		else
+			item.part:PivotTo(CFrame.new(item.x, pool.surfaceY + item.dy, item.z) * item.rotation)
+		end
 	end
 end
 
