@@ -206,28 +206,38 @@ local function inventoryPage(page: Frame): (any) -> ()
 		for i, key in keys do
 			local n = state.statues[key]
 			local _, rarityName = Rules.Statues.parse(key)
-			local card = UI.button(grid, UDim2.new(), UDim2.new(), C.card, function()
+			-- cartão em camadas explícitas: fundo, modelo, nome, raridade e
+			-- quantidade, com o clique por cima de tudo (antes o conteúdo
+			-- sumia e o cartão aparecia em branco)
+			local card = UI.frame(grid, UDim2.new(), UDim2.new(), C.card, 14)
+			card.LayoutOrder = i
+			local stroke = UI.stroke(card, if key == selected then C.gold else C.line, if key == selected then 5 else 1.5)
+			stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+			local view, showCard = StatueModels.viewport(card, UDim2.new(1, -8, 0, 72), UDim2.fromOffset(4, 4))
+			view.ZIndex = 2
+			local holder = Instance.new("Model")
+			showCard(StatueModels.create(key, holder))
+			local title = UI.label(card, UDim2.new(1, -6, 0, 28), UDim2.fromOffset(3, 78), 12, C.ink, UI.Title)
+			title.ZIndex = 3
+			title.TextWrapped = true
+			UI.fitText(title, 11)
+			title.Text = StatueModels.title(key)
+			local rarity = UI.label(card, UDim2.new(1, -6, 0, 16), UDim2.fromOffset(3, 106), 12,
+				UI.Rarity[rarityName] or C.muted, UI.Title)
+			rarity.ZIndex = 3
+			rarity.Text = rarityName .. "  ·  x" .. n
+			local click = UI.button(card, UDim2.fromScale(1, 1), UDim2.new(), C.card, function()
 				selected = key
 				renderGrid()
 				renderSide()
 			end)
-			card.LayoutOrder = i
-			if key == selected then
-				local stroke = card:FindFirstChildOfClass("UIStroke")
-				if stroke then
-					stroke.Color = C.gold
-					stroke.Thickness = 5
-				end
+			click.BackgroundTransparency = 1
+			click.Text = ""
+			click.ZIndex = 4
+			local clickStroke = click:FindFirstChildOfClass("UIStroke")
+			if clickStroke then
+				clickStroke:Destroy()
 			end
-			local _, showCard = StatueModels.viewport(card, UDim2.new(1, 0, 0, 80), UDim2.fromOffset(0, 4))
-			local holder = Instance.new("Model")
-			showCard(StatueModels.create(key, holder))
-			local title = UI.label(card, UDim2.new(1, -6, 0, 28), UDim2.fromOffset(3, 84), 12,
-				UI.Rarity[rarityName] or C.ink, UI.Title)
-			title.TextWrapped = true
-			UI.fitText(title, 11)
-			title.Text = StatueModels.title(key)
-			UI.label(card, UDim2.new(1, -6, 0, 16), UDim2.fromOffset(3, 114), 13, C.muted).Text = "x" .. n
 			table.insert(cards, card)
 		end
 	end

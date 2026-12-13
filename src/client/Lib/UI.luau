@@ -936,7 +936,7 @@ function UI.modal(name: string, title: string, width: number, height: number, ac
 	root.Active = true
 	root.ZIndex = 2
 	UI.stroke(root, C.ink, UI.Stroke.modal)
-	UI.elevate(root, UI.Elevation.modal, UI.Radius.xl)
+	-- sem sombra atrás da janela (pedido do dono: ficava ruim sobre o jogo)
 
 	-- escala da tela vezes a animação de abrir
 	local scale = Instance.new("UIScale")
