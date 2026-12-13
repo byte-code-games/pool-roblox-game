@@ -104,7 +104,7 @@ local cosmetics: { Cosmetic } = {
 }
 
 return {
-	Meta = { Name = "Pool Cleaning Tycoon", Version = "0.17.7" },
+	Meta = { Name = "Pool Cleaning Tycoon", Version = "0.17.8" },
 
 	Pool = {
 		-- cada item é contado de verdade, 1 por 1: a soma das colunas é o total da fase, sem multiplicador.
@@ -325,7 +325,7 @@ return {
 
 	Server = {
 		TickSeconds = 0.2,
-		SummarySeconds = 1,
+		SummarySeconds = 0.25,
 		Plots = 8, -- configure o tamanho máximo do servidor para 8 no Studio
 	},
 

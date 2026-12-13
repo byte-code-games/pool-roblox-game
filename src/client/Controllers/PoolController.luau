@@ -59,6 +59,7 @@ local built = ""
 type OtherItem = { part: BasePart, x: number, z: number, dy: number, rotation: CFrame }
 type OtherFiller = { part: BasePart, x: number, z: number }
 type OtherPool = {
+	ownerId: number,
 	block: BasePart,
 	folder: Folder,
 	items: { OtherItem },
@@ -629,6 +630,7 @@ local function otherPool(plotIndex: number): OtherPool
 	itemsFolder.Name = "OtherPoolItems"
 	itemsFolder.Parent = folder
 	local pool: OtherPool = {
+		ownerId = 0,
 		block = block,
 		folder = itemsFolder,
 		items = {},
@@ -720,13 +722,34 @@ local function placeOther(pool: OtherPool)
 		filler.part.Size = Vector3.new(filler.part.Size.X, height, filler.part.Size.Z)
 		filler.part.Position = Vector3.new(filler.x, -pool.depth + height / 2, filler.z)
 	end
+	-- cratera onde o dono está sugando: os itens perto dele afundam e são
+	-- puxados para o sugador, igual à própria piscina — sem isso, quem
+	-- assiste não vê a piscina do amigo afundar (v0.17.8)
+	local owner = Players:GetPlayerByUserId(pool.ownerId)
+	local ownerRoot = owner and owner.Character and owner.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	for _, item in pool.items do
+		local sink = 0
+		local pullX, pullZ = 0, 0
+		if ownerRoot then
+			local dx = ownerRoot.Position.X - item.x
+			local dz = ownerRoot.Position.Z - item.z
+			local distance = math.sqrt(dx * dx + dz * dz)
+			local reach = 9
+			if distance < reach and math.abs(ownerRoot.Position.Y - 2 - pool.surfaceY) < 6 then
+				local strength = 1 - distance / reach
+				sink = strength * strength * LAYER * 2.2
+				if distance > 0.1 then
+					pullX = dx / distance * strength * 0.7
+					pullZ = dz / distance * strength * 0.7
+				end
+			end
+		end
 		local body = pushed[item.part]
 		if body then
 			-- em física: o lugar de descanso afunda junto com a superfície
-			body.rest = Vector3.new(item.x, pool.surfaceY + item.dy, item.z)
+			body.rest = Vector3.new(item.x, pool.surfaceY + item.dy - sink, item.z)
 		else
-			item.part:PivotTo(CFrame.new(item.x, pool.surfaceY + item.dy, item.z) * item.rotation)
+			item.part:PivotTo(CFrame.new(item.x + pullX, pool.surfaceY + item.dy - sink, item.z + pullZ) * item.rotation)
 		end
 	end
 end
@@ -735,8 +758,12 @@ end
 local function animateOthers(dt: number)
 	for _, pool in otherPools do
 		local gap = pool.targetY - pool.surfaceY
-		if math.abs(gap) > 0.01 then
-			pool.surfaceY += math.clamp(gap, -dt * 6, dt * 6)
+		if math.abs(gap) > 0.005 then
+			-- segue o nível real sem atraso perceptível
+			pool.surfaceY += math.clamp(gap * math.min(1, dt * 4), -dt * 14, dt * 14)
+		end
+		-- redesenha todo frame: a cratera acompanha o dono sugando
+		if #pool.items > 0 then
 			placeOther(pool)
 		end
 	end
@@ -754,6 +781,7 @@ local function onPools(list: { any })
 			local depth = Rules.phaseDepth(info.phase, info.rebirths or 0)
 			local fraction = math.clamp(info.fraction or 0, 0, 1)
 			local pool = otherPool(info.plot)
+			pool.ownerId = info.userId
 			pool.depth = depth
 			pool.targetY = -depth + depth * fraction
 			if pool.key == "" then
