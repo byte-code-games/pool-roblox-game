@@ -168,19 +168,57 @@ local function buildPit(index: number, shape: string, gridSize: number, depth: n
 		end
 	end
 
-	-- borda de mármore com friso azul; a frente tem uma entrada no meio. A borda é quadrada, na
-	-- borda da grade: ela nunca cruza célula ativa, e o contorno do buraco em si é a máscara.
-	local function rim(rimSize: Vector3, x: number, z: number)
-		local edge = part(pit, "Rim", rimSize, Vector3.new(x, RIM / 2, z), Color3.fromRGB(240, 242, 246))
-		edge.Material = Enum.Material.Marble
-		part(pit, "RimTrim", Vector3.new(rimSize.X + 0.05, 0.25, rimSize.Z + 0.05), Vector3.new(x, RIM - 0.4, z), wall).CanCollide = false
+	-- Borda de mármore com friso azul e parede interna de azulejo seguindo o CONTORNO
+	-- LISO do formato (PoolShapes.outline), não a escadinha das células: Losango vira
+	-- diagonal reta, Redonda vira círculo, Cruz/L ganham borda no próprio desenho.
+	-- Antes a borda era um quadrado em volta da grade e o contorno do buraco era a
+	-- máscara — diagonal e curva pareciam pixel art, com pontas quadradas. A parede
+	-- interna cobre as laterais das colunas de grama; a frente mantém a entrada.
+	local outline = PoolShapes.outline(shape, gridSize, cell)
+	local area = 0
+	for i, p in outline do
+		local q = outline[i % #outline + 1]
+		area += p.x * q.z - q.x * p.z
 	end
-	rim(Vector3.new(size + 2, RIM, 1), plot.x, plot.z - plot.front * (half + 0.5))
-	rim(Vector3.new(1, RIM, size), plot.x - half - 0.5, plot.z)
-	rim(Vector3.new(1, RIM, size), plot.x + half + 0.5, plot.z)
-	local side = (size + 2 - ENTRANCE) / 2
-	for _, dir in { -1, 1 } do
-		rim(Vector3.new(side, RIM, 1), plot.x + dir * (ENTRANCE / 2 + side / 2), plot.z + plot.front * (half + 0.5))
+	local function segment(name: string, length: number, height: number, thickness: number, x: number, y: number, z: number, yaw: number, color: Color3): Part
+		local p = part(pit, name, Vector3.new(length, height, thickness), Vector3.new(x, y, z), color)
+		p.CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0)
+		return p
+	end
+	for i, a in outline do
+		local b = outline[i % #outline + 1]
+		local dx, dz = b.x - a.x, b.z - a.z
+		local length = math.sqrt(dx * dx + dz * dz)
+		if length < 0.01 then
+			continue
+		end
+		local yaw = math.atan2(-dz, dx)
+		-- normal para fora do formato (o sinal sai da área do polígono)
+		local nx, nz = dz / length, -dx / length
+		if area < 0 then
+			nx, nz = -nx, -nz
+		end
+		local chunks = math.max(1, math.ceil(length / 8))
+		local chunkLength = length / chunks
+		for c = 1, chunks do
+			local t = (c - 0.5) / chunks
+			local mx, mz = a.x + dx * t, a.z + dz * t
+			-- parede interna: do chão até o fundo, cobrindo a escadinha das colunas
+			local skirt = segment("PitWall", chunkLength + 0.8, depth, 0.8,
+				plot.x + mx, -depth / 2, plot.z + mz, yaw, tile)
+			skirt.Material = Enum.Material.Marble
+			skirt.CanCollide = false
+			-- entrada na frente: sem borda no meio, para entrar andando
+			if mz * plot.front > half - 3 and math.abs(mx) < ENTRANCE / 2 then
+				continue
+			end
+			local rim = segment("Rim", chunkLength + 1.3, RIM, 1.3,
+				plot.x + mx + nx * 0.45, RIM / 2, plot.z + mz + nz * 0.45, yaw, Color3.fromRGB(240, 242, 246))
+			rim.Material = Enum.Material.Marble
+			local trim = segment("RimTrim", chunkLength + 1.35, 0.25, 1.35,
+				plot.x + mx + nx * 0.45, RIM - 0.4, plot.z + mz + nz * 0.45, yaw, wall)
+			trim.CanCollide = false
+		end
 	end
 
 	-- avental de grama entre a borda atual e o buraco do gramado (cortado no tamanho máximo):

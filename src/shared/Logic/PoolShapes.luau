@@ -87,6 +87,48 @@ function PoolShapes.shapeForPhase(phase: number, rebirths: number): string
 	return SHAPES[index]
 end
 
+-- Contorno LISO do formato, em studs locais (centro em 0,0), pontos em ordem ao redor
+-- da piscina. É a linha do desenho — círculo de verdade, diagonal reta — enquanto a
+-- máscara é a grade de células que guarda os itens. O PlotService desenha a borda de
+-- mármore e a parede interna seguindo este contorno, cobrindo a escadinha das células
+-- (sem ele, Losango e Redonda pareciam pixel art, com pontas quadradas). Formatos de
+-- desenho livre (um tubarão, por exemplo) entram aqui como uma lista de pontos: a
+-- máscara continua sendo a grade, o contorno é que manda no visual da borda.
+function PoolShapes.outline(shape: string, size: number, cellSize: number): { { x: number, z: number } }
+	shape = checkShape(shape)
+	size = math.max(1, math.floor(size))
+	local half = size * cellSize / 2
+	if shape == "Redonda" then
+		local points: { { x: number, z: number } } = {}
+		for i = 0, 35 do
+			local angle = -math.pi / 2 + i * math.pi / 18
+			table.insert(points, { x = math.cos(angle) * half, z = math.sin(angle) * half })
+		end
+		return points
+	elseif shape == "Losango" then
+		return { { x = 0, z = -half }, { x = half, z = 0 }, { x = 0, z = half }, { x = -half, z = 0 } }
+	elseif shape == "Retangular" then
+		-- borda da última fileira ativa da máscara (|z| <= size*0.3 em células)
+		local edge = (math.floor(size * 0.3 - 0.5) + 1) * cellSize
+		return { { x = -half, z = -edge }, { x = half, z = -edge }, { x = half, z = edge }, { x = -half, z = edge } }
+	elseif shape == "Cruz" then
+		local arm = math.max(2, math.floor(size * 0.15)) * cellSize
+		return {
+			{ x = -arm, z = -half }, { x = arm, z = -half }, { x = arm, z = -arm }, { x = half, z = -arm },
+			{ x = half, z = arm }, { x = arm, z = arm }, { x = arm, z = half }, { x = -arm, z = half },
+			{ x = -arm, z = arm }, { x = -half, z = arm }, { x = -half, z = -arm }, { x = -arm, z = -arm },
+		}
+	elseif shape == "L" then
+		local arm = math.max(3, math.floor(size * 0.25)) * cellSize
+		return {
+			{ x = -half, z = -half }, { x = -half + arm, z = -half }, { x = -half + arm, z = half - arm },
+			{ x = half, z = half - arm }, { x = half, z = half }, { x = -half, z = half },
+		}
+	end
+	-- Quadrada
+	return { { x = -half, z = -half }, { x = half, z = -half }, { x = half, z = half }, { x = -half, z = half } }
+end
+
 -- Lado da grade por fase: piscinas maiores nas fases mais altas.
 function PoolShapes.gridSizeForPhase(phase: number): number
 	if phase <= 3 then

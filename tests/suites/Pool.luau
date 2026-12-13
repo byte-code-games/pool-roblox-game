@@ -248,6 +248,30 @@ return function(test: (string, () -> ()) -> ())
 		assert(PoolShapes.depthForPhase(7) == 80 and PoolShapes.depthForPhase(99) == 80)
 	end)
 
+	test("contorno liso segue o desenho, não a escadinha das células", function()
+		-- Losango: 4 pontas nos meios das bordas, diagonais retas entre elas
+		local diamond = PoolShapes.outline("Losango", 32, 1.6)
+		assert(#diamond == 4)
+		assert(math.abs(diamond[1].x) < 0.001 and math.abs(diamond[1].z + 25.6) < 0.001)
+		assert(math.abs(diamond[2].x - 25.6) < 0.001 and math.abs(diamond[2].z) < 0.001)
+		-- Redonda: muitos pontos, todos sobre o círculo inscrito
+		local circle = PoolShapes.outline("Redonda", 36, 1.6)
+		assert(#circle == 36)
+		for _, p in circle do
+			assert(math.abs(math.sqrt(p.x * p.x + p.z * p.z) - 28.8) < 0.001)
+		end
+		-- Cruz tem 12 cantos, L tem 6, e nenhum ponto sai da grade
+		assert(#PoolShapes.outline("Cruz", 36, 1.6) == 12)
+		assert(#PoolShapes.outline("L", 36, 1.6) == 6)
+		for _, name in PoolShapes.list() do
+			for _, p in PoolShapes.outline(name, 32, 1.6) do
+				assert(math.abs(p.x) <= 25.6 + 0.001 and math.abs(p.z) <= 25.6 + 0.001, name)
+			end
+		end
+		-- formato desconhecido cai no quadrado, igual à máscara
+		assert(#PoolShapes.outline("Tubarao", 32, 1.6) == 4)
+	end)
+
 	test("contains da máscara só aceita célula ativa dentro da grade", function()
 		local mask = PoolShapes.mask("Redonda", 20)
 		assert(PoolShapes.contains(mask, 10, 10) and PoolShapes.contains(mask, 1, 11))
