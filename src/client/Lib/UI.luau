@@ -1003,6 +1003,7 @@ end
 local menu: Frame? = nil
 local menuCount = 0
 local menuArrange: (() -> ())? = nil
+local menuButtons: { { order: number, button: TextButton } } = {}
 
 -- Dock do menu: um cartão branco no canto esquerdo com os botões em grade 2x4
 -- (pedido do dono: a coluna única de 7 botões ocupava a lateral inteira), ícone
@@ -1017,12 +1018,8 @@ local function menuHolder(): Frame
 	local gui = UI.screen("Menu", 3)
 	local holder = UI.card(gui, UDim2.fromOffset(80, 80), UDim2.fromOffset(12, 300))
 	holder.AnchorPoint = Vector2.new(0, 0.5)
-	UI.pad(holder, 8, 8, 8, 8)
-	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.fromOffset(64, 64)
-	grid.CellPadding = UDim2.fromOffset(8, 8)
-	grid.SortOrder = Enum.SortOrder.LayoutOrder
-	grid.Parent = holder
+	-- posicionamento manual (sem UIGridLayout): o 7º botão, Piscinas, ocupa
+	-- as 2 colunas da última fileira (1x2), e grade do Roblox não faz span
 	local scale = Instance.new("UIScale")
 	scale.Parent = holder
 	local function arrange()
@@ -1034,6 +1031,13 @@ local function menuHolder(): Frame
 		local w = 16 + cols * 64 + (cols - 1) * 8
 		local h = 16 + rows * 64 + (rows - 1) * 8
 		holder.Size = UDim2.fromOffset(w, h)
+		for _, entry in menuButtons do
+			local col = (entry.order - 1) % cols
+			local row = (entry.order - 1) // cols
+			local wide = entry.order == 7 -- Piscinas: 1x2, fileira inteira
+			entry.button.Size = UDim2.fromOffset(if wide then 136 else 64, 64)
+			entry.button.Position = UDim2.fromOffset(8 + col * 72, 8 + row * 72)
+		end
 		if short then
 			scale.Scale = math.min(0.8, (viewport.Y * 0.72) / h)
 			holder.Position = UDim2.new(0, 12, 0, viewport.Y * 0.44)
@@ -1062,6 +1066,7 @@ function UI.menuButton(order: number, icon: string, caption: string, color: Colo
 	menuCount += 1
 	local b = UI.button(holder, UDim2.fromOffset(64, 64), UDim2.new(), color, onClick)
 	b.LayoutOrder = order
+	table.insert(menuButtons, { order = order, button = b })
 	UI.icon(b, icon, 28, C.white, color, UDim2.new(0.5, 0, 0, 5)).AnchorPoint = Vector2.new(0.5, 0)
 	local captionLabel = UI.outlined(b, UDim2.new(1, -4, 0, 18), UDim2.new(0, 2, 1, -21), UI.Type.caption)
 	captionLabel.Text = caption
