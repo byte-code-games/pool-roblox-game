@@ -2,9 +2,9 @@
 -- Monta o mundo por código (chão, piscinas, áreas de venda) e distribui um terreno por jogador.
 -- Nenhuma bolinha é criada aqui: elas são desenhadas no cliente (ver PoolController).
 -- v0.17.0 (ver D-049): ninguém nasce mais com lote. O jogador entra na praça central e
--- escolhe a piscina no menu (PlotChoiceController); quem tem lote salvo volta direto
--- para o lote dele. O claim é atômico (ver Logic/Plots.claim) e o lote fica guardado
--- no save (ver DataService). A troca de lote nunca é permitida (ver D-050).
+-- escolhe a piscina no menu (PlotChoiceController), toda vez que entra: o lote NÃO
+-- fica guardado no save (decisão do dono na v0.17.5, ver D-053). O claim é atômico
+-- (ver Logic/Plots.claim). Dentro da sessão, a troca de lote nunca é permitida (D-050).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -115,11 +115,18 @@ local function buildPit(index: number, shape: string, gridSize: number, depth: n
 					col += 1
 				end
 				local run = col - start
+				-- corpo de azulejo azul + tampo fino de grama: a coluna inteira de
+				-- grama deixava faixas verdes verticais na parede azul do poço
 				local cover = part(pit, "PitCover",
 					Vector3.new(run * cell, depth, cell),
 					Vector3.new(plot.x + ((start - 1) + run / 2) * cell - half, -depth / 2, plot.z + (row - 0.5) * cell - half),
+					tile)
+				cover.Material = Enum.Material.Marble
+				local top = part(pit, "PitCoverTop",
+					Vector3.new(run * cell, 0.3, cell),
+					Vector3.new(plot.x + ((start - 1) + run / 2) * cell - half, -0.15, plot.z + (row - 0.5) * cell - half),
 					grass)
-				cover.Material = Enum.Material.Grass
+				top.Material = Enum.Material.Grass
 			end
 		end
 	end
@@ -204,7 +211,7 @@ local function buildPit(index: number, shape: string, gridSize: number, depth: n
 			local t = (c - 0.5) / chunks
 			local mx, mz = a.x + dx * t, a.z + dz * t
 			-- parede interna: do chão até o fundo, cobrindo a escadinha das colunas
-			local skirt = segment("PitWall", chunkLength + 0.8, depth, 0.8,
+			local skirt = segment("PitWall", chunkLength + 2.2, depth, 1.1,
 				plot.x + mx, -depth / 2, plot.z + mz, yaw, tile)
 			skirt.Material = Enum.Material.Marble
 			skirt.CanCollide = false

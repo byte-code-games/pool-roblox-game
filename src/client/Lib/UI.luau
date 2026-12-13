@@ -178,6 +178,13 @@ function UI.elevate(target: GuiObject, level: number?, radius: number?): Frame?
 	s.BackgroundTransparency = if raised then 0.78 else 0.82
 	s.BorderSizePixel = 0
 	s.ZIndex = math.max(0, (target.ZIndex or 1) - 1)
+	-- a sombra nasce e morre com o alvo: sem isto, a sombra de cada modal ficava
+	-- visível para sempre e as ~8 empilhadas viravam um retângulo escuro no
+	-- meio da tela, mesmo com todas as janelas fechadas
+	s.Visible = target.Visible
+	target:GetPropertyChangedSignal("Visible"):Connect(function()
+		s.Visible = target.Visible
+	end)
 	s.Parent = parent
 	UI.corner(s, radius or UI.Radius.lg)
 	return s
@@ -197,6 +204,10 @@ function UI.shadow(target: GuiObject, radius: number?): Frame?
 	s.BackgroundTransparency = 0.82
 	s.BorderSizePixel = 0
 	s.ZIndex = math.max(0, (target.ZIndex or 1) - 1)
+	s.Visible = target.Visible
+	target:GetPropertyChangedSignal("Visible"):Connect(function()
+		s.Visible = target.Visible
+	end)
 	s.Parent = parent
 	UI.corner(s, radius or 14)
 	return s
@@ -993,9 +1004,9 @@ local menu: Frame? = nil
 local menuCount = 0
 local menuArrange: (() -> ())? = nil
 
--- Dock do menu: um cartão branco com os botões em coluna única, ícone em cima e legenda
--- embaixo dentro de cada botão (a legenda não passa da largura do botão). Em tela baixa
--- (celular deitado) vira 3 colunas, acima do controle de andar.
+-- Dock do menu: um cartão branco no canto esquerdo com os botões em grade 2x4
+-- (pedido do dono: a coluna única de 7 botões ocupava a lateral inteira), ícone
+-- em cima e legenda embaixo dentro de cada botão.
 -- O tamanho sai do nº de botões (antes era fixo para 6: o 7º, Piscinas, vazava para
 -- fora do cartão e cobria o status de salvamento) e a escala nunca deixa o dock
 -- passar da zona livre entre a carteira (topo) e o status (rodapé).
@@ -1018,7 +1029,7 @@ local function menuHolder(): Frame
 		local camera = workspace.CurrentCamera
 		local viewport = if camera then camera.ViewportSize else Vector2.new(1280, 760)
 		local short = viewport.Y < 500
-		local cols = if short then 3 else 1
+		local cols = 2 -- grade 2x4 sempre (7 botões = 4 fileiras)
 		local rows = math.ceil(math.max(menuCount, 1) / cols)
 		local w = 16 + cols * 64 + (cols - 1) * 8
 		local h = 16 + rows * 64 + (rows - 1) * 8

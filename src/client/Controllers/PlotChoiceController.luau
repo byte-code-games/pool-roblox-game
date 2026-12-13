@@ -3,9 +3,10 @@
 -- sem lote e escolhe aqui qual piscina quer. O menu mostra os 8 lotes com livre/ocupado
 -- e dono; ao escolher um livre, o servidor reivindica (claim atômico) e teleporta o
 -- jogador. Se outro pegar o lote antes, o menu avisa e volta à escolha, sem travar.
--- Trocar de lote nunca é permitido (ver D-050): quem já tem lote só vê o menu e usa
--- os botões de teleporte ("Voltar ao centro" / "Voltar à minha piscina"). O menu pode
--- ser reaberto a qualquer momento pelo botão "Piscinas" do menu lateral.
+-- Trocar de lote dentro da sessão nunca é permitido (ver D-050): quem já tem lote
+-- só vê o menu e usa os botões de teleporte. O lote não fica salvo (D-053): ao
+-- entrar no servidor, todo mundo escolhe de novo. O menu pode ser reaberto a
+-- qualquer momento pelo botão "Piscinas" do menu lateral.
 -- Só usa as funções existentes de UI.luau, sem mudar nenhuma assinatura.
 --
 -- v0.17.3: card redesenhado (selo Livre/Ocupada/Sua piscina, dono em linha própria
@@ -169,7 +170,8 @@ for i = 1, Game.Server.Plots do
 	local owner = UI.label(card, UDim2.new(1, -66, 0, 18), UDim2.fromOffset(56, 38), 14, C.muted, UI.Body)
 	owner.TextXAlignment = Enum.TextXAlignment.Left
 	UI.fitText(owner, 11)
-	local button = UI.smallButton(card, UDim2.new(1, -20, 0, 40), UDim2.new(0, 10, 1, -48), C.blue, function()
+	local button: TextButton
+	button = UI.smallButton(card, UDim2.new(1, -20, 0, 40), UDim2.new(0, 10, 1, -48), C.blue, function()
 		if pending or myPlot then
 			return
 		end

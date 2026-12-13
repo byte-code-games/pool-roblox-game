@@ -152,3 +152,8 @@
   apertado; Prata e Bronze acompanham (4,5 min e 7 min). Os limites são inclusivos
   (`segundos <= limite`). Testes de medalha atualizados em `tests/suites/Competition.luau`,
   incluindo os limites exatos.
+- **D-053** (v0.17.5, decisão do dono, revoga a parte do lote salvo da D-049) O lote
+  NÃO fica guardado no save: ao sair do servidor o lote libera, e quem volta entra na
+  praça e escolhe a piscina de novo no menu, como todo mundo. Dentro da sessão a
+  troca continua proibida (D-050). `SpawnRules` foi removido; saves antigos com o
+  campo `plot` são simplesmente ignorados na leitura.

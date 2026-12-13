@@ -13,7 +13,6 @@ local RunService = game:GetService("RunService")
 local Game = require(ReplicatedStorage.Shared.Config.Game)
 local ProfileManager = require(ReplicatedStorage.Shared.Logic.ProfileManager)
 local Rules = require(ReplicatedStorage.Shared.Logic.Rules)
-local SpawnRules = require(ReplicatedStorage.Shared.Logic.SpawnRules)
 local SessionLock = require(ReplicatedStorage.Shared.Logic.SessionLock)
 local Logger = require(ReplicatedStorage.Shared.Util.Logger)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -76,10 +75,9 @@ local function saveProfile(player: Player, release: boolean): boolean
 	if not state or not manager then
 		return false
 	end
-	-- o lote vai junto no save (campo novo, ignorado por saves antigos na leitura):
-	-- é ele que faz quem volta entrar direto no lote dele, sem escolher de novo.
+	-- o lote NÃO vai no save (v0.17.5, D-053): ao sair, o lote libera e quem
+	-- volta escolhe a piscina de novo no menu, como todo mundo.
 	local data = Rules.serialize(state)
-	data.plot = PlotService.IndexOf(player)
 	local status = manager:save(keyOf(player), data, release)
 	if status == "lost" then
 		persistent[player] = nil
@@ -118,16 +116,10 @@ local function onAdded(player: Player)
 	if status == "ok" then
 		persistent[player] = true
 		log:info(string.format("perfil de %s %s; o progresso será salvo", player.Name, if data then "carregado" else "novo"))
-		-- Quem tem lote salvo volta direto para o lote dele (se ainda estiver livre
-		-- neste servidor); quem não tem lote — save antigo ou jogador novo — vai para
-		-- a praça e escolhe no menu. O claim é antes do Attach para o estado já nascer
-		-- com o lote certo (a piscina é enviada junto com o perfil).
-		local savedPlot = SpawnRules.savedPlot(data, Game.Server.Plots)
-		local restored = savedPlot ~= nil and PlotService.TryClaim(player, savedPlot)
+		-- Ninguém nasce com lote: todo mundo entra na praça e escolhe a piscina
+		-- no menu, mesmo quem já jogou antes (v0.17.5, D-053).
 		GameService.Attach(player, Rules.deserialize(data), true)
-		if not restored then
-			Net.FireClient("OpenPlotChoice", player, PlotService.PlotStates())
-		end
+		Net.FireClient("OpenPlotChoice", player, PlotService.PlotStates())
 	elseif RunService:IsStudio() and cfg.StudioFallback then
 		log:warn("sem DataStore no Studio: jogando SEM salvar (ative 'Enable Studio Access to API Services')")
 		GameService.Attach(player, Rules.newState())

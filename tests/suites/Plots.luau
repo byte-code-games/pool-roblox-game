@@ -3,7 +3,6 @@
 local Config = require("../../src/shared/Config/Game")
 local Layout = require("../../src/shared/Logic/Layout")
 local Plots = require("../../src/shared/Logic/Plots")
-local SpawnRules = require("../../src/shared/Logic/SpawnRules")
 
 local function fake(id: number)
 	return { id = id, left = false }
@@ -179,35 +178,4 @@ return function(test: (string, () -> ()) -> ())
 		assert(#states == 1 and states[1].index == 6 and states[1].owner == second)
 	end)
 
-	test("save: SpawnRules.savedPlot só aceita índice válido", function()
-		assert(SpawnRules.savedPlot(nil, 8) == nil)
-		assert(SpawnRules.savedPlot({}, 8) == nil, "save antigo sem lote devia dar nil")
-		assert(SpawnRules.savedPlot({ plot = "3" }, 8) == nil)
-		assert(SpawnRules.savedPlot({ plot = 0 }, 8) == nil)
-		assert(SpawnRules.savedPlot({ plot = 9 }, 8) == nil)
-		assert(SpawnRules.savedPlot({ plot = 2.5 }, 8) == nil)
-		assert(SpawnRules.savedPlot({ plot = 3 }, 8) == 3)
-	end)
-
-	test("save: jogador com lote salvo volta para o lote dele mesmo com outros ocupados", function()
-		local a = Plots.new(8)
-		for i = 1, 4 do
-			Plots.assign(a, fake(i), gone)
-		end
-		local returning = fake(9)
-		local saved = SpawnRules.savedPlot({ plot = 5 }, 8)
-		assert(saved == 5)
-		assert(Plots.claim(a, returning, saved, gone) == 5)
-		assert(Plots.indexOf(a, returning) == 5)
-	end)
-
-	test("save: lote salvo ocupado por outro jogador não é roubado", function()
-		local a = Plots.new(8)
-		Plots.assign(a, fake(1), gone)
-		Plots.assign(a, fake(2), gone)
-		local late = fake(3)
-		local saved = SpawnRules.savedPlot({ plot = 2 }, 8)
-		assert(Plots.claim(a, late, saved, gone) == nil, "roubou o lote de quem estava jogando")
-		assert(Plots.indexOf(a, late) == nil, "jogador sem lote não pode ficar sem escolha")
-	end)
 end

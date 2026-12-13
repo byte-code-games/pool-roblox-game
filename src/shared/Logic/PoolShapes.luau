@@ -167,12 +167,14 @@ end
 -- (onde o jogador anda) desce proporcionalmente a remaining/total. O HUD e a economia usam
 -- sempre a contagem REAL de itens, nunca a quantidade desenhada.
 function PoolShapes.depthForPhase(phase: number): number
+	-- o fundo é que cresce com a fase; a superfície nunca passa do nível da
+	-- borda (v0.17.5: a pilha virava uma torre acima da piscina)
 	if phase <= 3 then
-		return 30
+		return 36
 	elseif phase <= 6 then
-		return 55
+		return 64
 	end
-	return 80
+	return 96
 end
 
 return PoolShapes

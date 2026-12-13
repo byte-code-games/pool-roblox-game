@@ -359,13 +359,15 @@ local function step(player: Player, state: GameRules.State, dt: number)
 	player:SetAttribute("Sucking", sucking) -- os clientes ligam o redemoinho do sugador
 	player:SetAttribute("VacuumNear", vacuumNear) -- 0..1: o som do aspirador liga por perto
 
-	-- o que ficou alto demais escorre para o buraco, no jeito de cada tema.
-	-- Step/Moves do tema são em camadas desenhadas: multiplicar pelo renderUnit faz
-	-- uma camada rolar de uma vez em qualquer fase (antes eram 15 itens crus por
-	-- tick, e numa piscina de 250 mil a pilha nunca afundava nem escorria).
+	-- Física de amontoar (v0.17.5): ângulo de repouso de UMA camada desenhada
+	-- entre colunas vizinhas — mais que isso, o topo rola para a vizinha mais
+	-- baixa, como bolinha de verdade. Antes o Step do tema (até 4 camadas)
+	-- deixava a pilha virar uma torre cônica acima da borda da piscina.
+	-- O orçamento de movimentos é alto para o monte desmoronar no mesmo tick
+	-- em que o buraco abre, não ao longo de minutos.
 	local flow = Rules.theme(state.phase).Flow
 	local unit = Rules.renderUnit(state.phase, state.rebirths)
-	local moves = PoolRules.settle(state.pool, flow.Step * unit, flow.Moves * 3, unit)
+	local moves = PoolRules.settle(state.pool, unit, flow.Moves * 16, unit)
 	if #moves > 0 then
 		Net.FireClient("PoolFlow", player, moves)
 	end

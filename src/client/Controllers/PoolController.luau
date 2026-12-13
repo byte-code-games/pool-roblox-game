@@ -46,6 +46,7 @@ local folder: Folder
 local counts: { number } = {} -- bolinhas desenhadas por coluna (itens / renderUnit, arredondado para cima)
 local items: { number } = {} -- itens reais por coluna, como o servidor manda (para o escorrimento exato)
 local renderUnit = 1 -- quantos itens cada bolinha desenhada vale (só visual; não afeta a economia)
+local fullLayers = 1 -- camadas da piscina cheia: o teto visual, a superfície nunca passa da borda
 local cells = Game.Pool.Cells -- lado da grade da fase atual (28/32/36)
 local shape = "Quadrada"
 local mask: { { boolean } } = {}
@@ -56,10 +57,12 @@ local origin = Vector3.zero -- centro da piscina, na altura do fundo
 local myPlot: number? = nil
 local built = ""
 type OtherItem = { part: BasePart, x: number, z: number, dy: number, rotation: CFrame }
+type OtherFiller = { part: BasePart, x: number, z: number }
 type OtherPool = {
 	block: BasePart,
 	folder: Folder,
 	items: { OtherItem },
+	fillers: { OtherFiller },
 	key: string,
 	depth: number,
 	surfaceY: number,
@@ -68,9 +71,23 @@ type OtherPool = {
 local otherPools: { [number]: OtherPool } = {}
 local grid: any = nil -- grade só para converter célula em posição (PoolRules.cellCenter)
 
-type Roll = { from: CFrame, to: Vector3, age: number, duration: number, axis: Vector3 }
-local rolling: { [BasePart]: Roll } = {} -- itens escorrendo
-local pushed: { [BasePart]: Vector3 } = {} -- itens afastados por quem passa; guarda o lugar de descanso
+-- Física das bolinhas da superfície (v0.17.5): cada item que rola, cai ou é
+-- empurrado vira um corpo com posição e velocidade, integrado a cada frame —
+-- gravidade, quique no topo da pilha, atrito, colisão com as outras bolinhas
+-- em movimento e rolamento de verdade. As enterradas são o campo de alturas
+-- (counts); simular milhões de Parts é impossível no Roblox, mas tudo que se
+-- vê se mexendo se mexe por física, não por animação pronta.
+type Body = {
+	pos: Vector3,
+	vel: Vector3,
+	rest: Vector3, -- lugar de descanso na pilha (topo da coluna)
+	axis: Vector3,
+	angle: number,
+	base: CFrame,
+	age: number,
+}
+local rolling: { [BasePart]: Body } = {} -- itens escorrendo para a coluna vizinha
+local pushed: { [BasePart]: Body } = {} -- itens empurrados por quem anda no meio
 local settling: { [BasePart]: number } = {} -- apoios a caminho da altura nova
 local SUPPORT_SPEED = 7 -- studs por segundo: sem trancos enquanto os itens escorrem
 
@@ -233,13 +250,17 @@ local function buildOwn(data: any)
 	grid = PoolRules.new(cells, SIZE, 0, shape)
 	local depth = Rules.phaseDepth(data.phase, data.rebirths or 0)
 	renderUnit = Rules.renderUnit(data.phase, data.rebirths or 0)
+	-- teto visual: coluna nenhuma desenha acima do nível da borda (o fundo é
+	-- que cresce com a fase). Monte acima disso é só dado esperando escorrer.
+	local active = PoolShapes.activeCount(mask)
+	fullLayers = math.max(1, math.ceil(math.ceil(data.total / math.max(active, 1)) / renderUnit))
 	local plot = Layout.plot(Game, data.plot)
 	local key = string.format("%d:%d:%d:%s:%d", data.plot, data.phase, data.total, shape, cells)
 	items = table.create(#data.counts, 0)
 	counts = table.create(#data.counts, 0)
 	for i, itemCount in data.counts do
 		items[i] = itemCount
-		counts[i] = math.ceil(itemCount / renderUnit)
+		counts[i] = math.min(fullLayers, math.ceil(itemCount / renderUnit))
 	end
 
 	if key ~= built then
@@ -290,7 +311,7 @@ local function onDelta(delta: { number }, fromPets: boolean)
 	for i = 1, #delta, 2 do
 		local cell = delta[i]
 		items[cell] = delta[i + 1]
-		counts[cell] = math.ceil(delta[i + 1] / renderUnit)
+		counts[cell] = math.min(fullLayers, math.ceil(delta[i + 1] / renderUnit))
 		table.insert(changed, cell)
 	end
 	-- a coleta dos pets não manda bolinhas voando até você
@@ -345,8 +366,8 @@ local function onFlow(moves: { number })
 		if items[from] and items[from] > 0 then
 			items[from] -= amount
 			items[to] += amount
-			local newFrom = math.ceil(items[from] / renderUnit)
-			local newTo = math.ceil(items[to] / renderUnit)
+			local newFrom = math.min(fullLayers, math.ceil(items[from] / renderUnit))
+			local newTo = math.min(fullLayers, math.ceil(items[to] / renderUnit))
 			if newFrom < counts[from] and newTo > counts[to] then
 				-- uma bolinha desenhada rolou de uma coluna para a outra: anima o rolamento
 				local level = counts[from]
@@ -363,13 +384,17 @@ local function onFlow(moves: { number })
 				pushed[item] = nil
 				local target = slot(to, counts[to], Random.new(to * 1000 + counts[to]))
 				local travel = (target - item.Position) * Vector3.new(1, 0, 1)
-				local axis = if travel.Magnitude > 0.05 then Vector3.yAxis:Cross(travel.Unit) else Vector3.xAxis
+				-- nasce com velocidade em direção ao destino e um pulinho do tema;
+				-- o resto é gravidade, quique e atrito (ver animatePhysics)
+				local seconds = math.max(flow.Seconds, 0.1)
 				rolling[item] = {
-					from = item.CFrame,
-					to = target,
+					pos = item.Position,
+					vel = travel / seconds + Vector3.new(0, 4 + flow.Hop * 6, 0),
+					rest = target,
+					axis = if travel.Magnitude > 0.05 then Vector3.yAxis:Cross(travel.Unit) else Vector3.xAxis,
+					angle = 0,
+					base = item.CFrame.Rotation,
 					age = -((i // 3) % 5) * 0.03, -- não caem todos no mesmo instante
-					duration = flow.Seconds,
-					axis = axis,
 				}
 			elseif newFrom < counts[from] then
 				-- a coluna perdeu uma bolinha desenhada sem a vizinha ganhar uma: some com a do topo
@@ -412,36 +437,18 @@ local function animateSupports(dt: number)
 	end
 end
 
-local function animateRolls(dt: number)
-	local flow = theme and theme.Flow
-	for item, roll in rolling do
-		roll.age += dt
-		local t = math.clamp(roll.age / roll.duration, 0, 1)
-		-- começa devagar e acelera, como algo caindo
-		local fall = t * t
-		local position = Vector3.new(
-			roll.from.Position.X + (roll.to.X - roll.from.Position.X) * t,
-			roll.from.Position.Y + (roll.to.Y - roll.from.Position.Y) * fall + math.sin(math.pi * t) * flow.Hop,
-			roll.from.Position.Z + (roll.to.Z - roll.from.Position.Z) * t
-		)
-		local spin = CFrame.fromAxisAngle(roll.axis, t * math.pi * flow.Roll)
-		item:PivotTo(CFrame.new(position) * spin * roll.from.Rotation) -- leva os detalhes junto
-		if t >= 1 then
-			rolling[item] = nil
-		end
-	end
-end
+local GRAVITY = 75
 
--- Quem anda no meio afasta os itens de cima, que voltam quando ele passa.
-local function animatePush(dt: number)
+-- Quem anda no meio empurra os itens de cima: eles ganham velocidade de
+-- verdade, quicam, colidem entre si e rolam de volta para o lugar.
+local function pushNearPlayer()
 	local character = localPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not root or #supports == 0 then
+	if not root or #supports == 0 or not theme then
 		return
 	end
 	local flow = theme.Flow
-	local reach = 2.6
-	local near: { [BasePart]: Vector3 } = {}
+	local reach = 2.8
 	local relative = root.Position - origin
 	local half = cells * SIZE / 2
 	local col = math.floor((relative.X + half) / SIZE)
@@ -454,35 +461,126 @@ local function animatePush(dt: number)
 			end
 			for level = math.max(1, counts[cell] - 2), counts[cell] do
 				local item = drawn[cell][level]
-				if item and not rolling[item] then
-					local rest = pushed[item] or item.Position
-					local away = (rest - root.Position) * Vector3.new(1, 0, 1)
+				if item and not rolling[item] and not pushed[item] then
+					local away = (item.Position - root.Position) * Vector3.new(1, 0, 1)
 					local distance = away.Magnitude
-					if distance < reach and math.abs(rest.Y - (root.Position.Y - 2)) < 3 then
-						local strength = (1 - distance / reach) * flow.Push
+					if distance < reach and math.abs(item.Position.Y - (root.Position.Y - 2)) < 3 then
 						local direction = if distance > 0.05 then away.Unit else Vector3.xAxis
-						near[item] = direction * strength * 0.8 + Vector3.new(0, strength * 0.3, 0)
-						pushed[item] = rest
+						local strength = (1 - distance / reach) * flow.Push
+						pushed[item] = {
+							pos = item.Position,
+							vel = direction * (3 + strength * 7) + Vector3.new(0, 2 + strength * 5, 0),
+							rest = item.Position,
+							axis = Vector3.yAxis:Cross(direction),
+							angle = 0,
+							base = item.CFrame.Rotation,
+							age = 0,
+						}
 					end
 				end
 			end
 		end
 	end
-	local alpha = math.min(1, dt * 12)
-	for item, rest in pushed do
-		local goal = rest + (near[item] or Vector3.zero)
-		local position = item.Position:Lerp(goal, alpha)
-		item:PivotTo(CFrame.new(position) * item.CFrame.Rotation)
-		if not near[item] and (position - rest).Magnitude < 0.03 then
-			item:PivotTo(CFrame.new(rest) * item.CFrame.Rotation)
-			pushed[item] = nil
+end
+
+local function animatePhysics(dt: number)
+	if not theme then
+		return
+	end
+	pushNearPlayer()
+	local bodies: { { item: BasePart, body: Body, rolling: boolean } } = {}
+	for item, body in rolling do
+		table.insert(bodies, { item = item, body = body, rolling = true })
+	end
+	for item, body in pushed do
+		table.insert(bodies, { item = item, body = body, rolling = false })
+	end
+	if #bodies == 0 then
+		return
+	end
+	local steps = math.max(1, math.ceil(dt / (1 / 30)))
+	local h = dt / steps
+	for _ = 1, steps do
+		for _, entry in bodies do
+			local body = entry.body
+			body.age += h
+			if body.age < 0 then
+				continue
+			end
+			-- gravidade
+			body.vel -= Vector3.new(0, GRAVITY * h, 0)
+			-- mola para o lugar de descanso quando está sobre a pilha: é o que
+			-- faz a bolinha rolar de volta e assentar no monte
+			if body.pos.Y <= body.rest.Y + 0.1 then
+				local toRest = (body.rest - body.pos) * Vector3.new(1, 0, 1)
+				body.vel += (toRest * 30 - body.vel * Vector3.new(1, 0, 1) * 7) * h
+			end
+			body.pos += body.vel * h
+			-- chão = topo da pilha na coluna de descanso: quica e perde energia
+			if body.pos.Y < body.rest.Y then
+				body.pos = Vector3.new(body.pos.X, body.rest.Y, body.pos.Z)
+				if body.vel.Y < -6 then
+					body.vel = Vector3.new(body.vel.X * 0.8, -body.vel.Y * 0.38, body.vel.Z * 0.8)
+				else
+					body.vel = Vector3.new(body.vel.X, 0, body.vel.Z)
+				end
+			end
+			-- atrito rolando sobre a pilha
+			if body.pos.Y <= body.rest.Y + 0.05 then
+				local damp = math.max(0, 1 - 5 * h)
+				body.vel = Vector3.new(body.vel.X * damp, body.vel.Y, body.vel.Z * damp)
+			end
+		end
+		-- colisão bolinha com bolinha (só entre as que estão se mexendo)
+		for i = 1, #bodies - 1 do
+			for j = i + 1, #bodies do
+				local a, b = bodies[i].body, bodies[j].body
+				if a.age < 0 or b.age < 0 then
+					continue
+				end
+				local delta = b.pos - a.pos
+				local distance = delta.Magnitude
+				if distance > 0.01 and distance < DIAMETER then
+					local normal = delta / distance
+					local overlap = (DIAMETER - distance) / 2
+					a.pos -= normal * overlap
+					b.pos += normal * overlap
+					local relative = (b.vel - a.vel):Dot(normal)
+					if relative < 0 then
+						local impulse = normal * (-relative * 0.6)
+						a.vel -= impulse
+						b.vel += impulse
+					end
+				end
+			end
+		end
+	end
+	for _, entry in bodies do
+		local body = entry.body
+		if body.age < 0 then
+			continue
+		end
+		-- rolamento: gira em torno do eixo perpendicular ao movimento
+		local flat = body.vel * Vector3.new(1, 0, 1)
+		if flat.Magnitude > 0.2 then
+			body.axis = Vector3.yAxis:Cross(flat.Unit)
+			body.angle += flat.Magnitude / (DIAMETER / 2) * dt
+		end
+		entry.item:PivotTo(CFrame.new(body.pos) * CFrame.fromAxisAngle(body.axis, body.angle) * body.base)
+		if body.age > 0.35 and (body.pos - body.rest).Magnitude < 0.07 and body.vel.Magnitude < 0.9 then
+			entry.item:PivotTo(CFrame.new(body.rest) * CFrame.fromAxisAngle(body.axis, body.angle) * body.base)
+			if entry.rolling then
+				rolling[entry.item] = nil
+			else
+				pushed[entry.item] = nil
+			end
 		end
 	end
 end
 
 -- Altura (no mundo) do topo de uma coluna da própria piscina; usada para os itens raros.
 function PoolController.SurfaceY(cell: number): number
-	return origin.Y + (counts[cell] or 0) * LAYER
+	return math.min(0, origin.Y + (counts[cell] or 0) * LAYER)
 end
 
 -- Piscinas dos outros: enchimento escuro com uma camada de itens de verdade do tema
@@ -506,6 +604,7 @@ local function otherPool(plotIndex: number): OtherPool
 		block = block,
 		folder = itemsFolder,
 		items = {},
+		fillers = {},
 		key = "",
 		depth = 0,
 		surfaceY = 0,
@@ -515,14 +614,19 @@ local function otherPool(plotIndex: number): OtherPool
 	return pool
 end
 
+-- Mesma visualização da própria piscina (v0.17.5): item do mesmo tamanho,
+-- duas camadas desenhadas com o monte irregular do topo, enchimento por
+-- coluna no formato do dono e superfície no nível da borda afundando
+-- conforme ele limpa. Antes era uma camada de itens gigantes amostrados
+-- sobre uma laje — a piscina do amigo não parecia a mesma piscina.
 local function buildOtherItems(pool: OtherPool, info: any, plot: any)
 	pool.folder:ClearAllChildren()
 	table.clear(pool.items)
+	table.clear(pool.fillers)
 	local otherTheme = Rules.theme(info.phase)
 	local gridSize = PoolShapes.gridSizeForPhase(info.phase)
 	local otherMask = PoolShapes.mask(PoolShapes.shapeForPhase(info.phase, info.rebirths or 0), gridSize)
-	local step = if DETAILED then 2 else 3
-	local diameter = SIZE * step * 1.08
+	local step = if DETAILED then 1 else 2
 	local half = gridSize * SIZE / 2
 	for row = 1, gridSize, step do
 		for col = 1, gridSize, step do
@@ -531,23 +635,63 @@ local function buildOtherItems(pool: OtherPool, info: any, plot: any)
 			end
 			local cell = (row - 1) * gridSize + col
 			local rng = Random.new(info.plot * 100000 + cell)
-			local x = (col - 0.5) * SIZE - half + rng:NextNumber(-0.3, 0.3)
-			local z = (row - 0.5) * SIZE - half + rng:NextNumber(-0.3, 0.3)
-			local dy = rng:NextNumber(-0.45, -0.1)
-			local part = Items.create(pool.folder, otherTheme, Vector3.new(plot.x + x, pool.surfaceY + dy, plot.z + z), diameter, rng)
-			-- detalhe em metade dos itens (cristal, em todos: sem a ponta vira um bloco)
+			local x = (col - 0.5) * SIZE - half
+			local z = (row - 0.5) * SIZE - half
+			-- monte irregular: centro um pouco mais alto, borda mais baixa,
+			-- como a pilha de verdade depois do escorrimento
+			local mound = math.max(0, 1 - (x / half) ^ 2 - (z / half) ^ 2) * LAYER * 0.7
+			local dy = -0.6 + mound + rng:NextNumber(-0.22, 0.22)
+			local part = Items.create(pool.folder, otherTheme,
+				Vector3.new(plot.x + x + rng:NextNumber(-0.1, 0.1), pool.surfaceY + dy, plot.z + z + rng:NextNumber(-0.1, 0.1)),
+				DIAMETER * step, rng)
 			if DETAILED and (otherTheme.Item == "cristais" or cell % 2 == 0) then
 				Items.decorate(part, otherTheme, Random.new(info.plot * 100000 + cell + 7))
 			end
 			table.insert(pool.items, { part = part, x = plot.x + x, z = plot.z + z, dy = dy, rotation = part.CFrame.Rotation })
+			-- segunda camada, deslocada meia célula, tampando as frestas
+			if DETAILED and col < gridSize and row < gridSize then
+				local rng2 = Random.new(info.plot * 100000 + cell + 50000)
+				local part2 = Items.create(pool.folder, otherTheme,
+					Vector3.new(plot.x + x + SIZE / 2, pool.surfaceY + dy - LAYER, plot.z + z + SIZE / 2),
+					DIAMETER, rng2)
+				table.insert(pool.items, { part = part2, x = plot.x + x + SIZE / 2, z = plot.z + z + SIZE / 2, dy = dy - LAYER, rotation = part2.CFrame.Rotation })
+			end
+		end
+	end
+	-- enchimento por coluna (2x2 células), na cor do tema escurecida e
+	-- variando por coluna, igual ao enchimento da própria piscina
+	for row = 1, gridSize, 2 do
+		for col = 1, gridSize, 2 do
+			if not PoolShapes.contains(otherMask, col, row) then
+				continue
+			end
+			local cell = (row - 1) * gridSize + col
+			local rgb = otherTheme.Colors[(cell * 7 + cell // gridSize) % #otherTheme.Colors + 1]
+			local filler = decoration()
+			filler.Name = "OtherFiller"
+			filler.Material = Enum.Material.SmoothPlastic
+			filler.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3]):Lerp(Color3.new(0, 0, 0), 0.2)
+			filler.Size = Vector3.new(SIZE * 2, 1, SIZE * 2)
+			filler.Parent = pool.folder
+			local x: number = col * SIZE - half
+			local z: number = row * SIZE - half
+			local entry: OtherFiller = { part = filler, x = plot.x + x, z = plot.z + z }
+			table.insert(pool.fillers, entry)
 		end
 	end
 end
 
 local function placeOther(pool: OtherPool)
-	local height = math.max(0.1, pool.surfaceY + pool.depth - 1)
-	pool.block.Size = Vector3.new(pool.block.Size.X, height, pool.block.Size.Z)
-	pool.block.Position = Vector3.new(pool.block.Position.X, -pool.depth + height / 2, pool.block.Position.Z)
+	-- apoio invisível no nível da superfície: dá para andar na piscina do
+	-- amigo sem atravessar, e ele afunda junto com o nível
+	pool.block.Transparency = 1
+	pool.block.Size = Vector3.new(pool.block.Size.X, 1, pool.block.Size.Z)
+	pool.block.Position = Vector3.new(pool.block.Position.X, pool.surfaceY - 0.5, pool.block.Position.Z)
+	local height = math.max(0.1, pool.surfaceY + pool.depth - 1.2)
+	for _, filler in pool.fillers do
+		filler.part.Size = Vector3.new(filler.part.Size.X, height, filler.part.Size.Z)
+		filler.part.Position = Vector3.new(filler.x, -pool.depth + height / 2, filler.z)
+	end
 	for _, item in pool.items do
 		item.part:PivotTo(CFrame.new(item.x, pool.surfaceY + item.dy, item.z) * item.rotation)
 	end
@@ -596,6 +740,7 @@ local function onPools(list: { any })
 				else
 					pool.folder:ClearAllChildren()
 					table.clear(pool.items)
+					table.clear(pool.fillers)
 				end
 			end
 			placeOther(pool)
@@ -625,8 +770,7 @@ function PoolController.Start()
 	Net.OnClientEvent("PoolFlow", onFlow)
 	RunService.Heartbeat:Connect(function(dt: number)
 		animateSupports(dt)
-		animateRolls(dt)
-		animatePush(dt)
+		animatePhysics(dt)
 		animateOthers(dt)
 	end)
 	Net.OnClientEvent("Pools", onPools)

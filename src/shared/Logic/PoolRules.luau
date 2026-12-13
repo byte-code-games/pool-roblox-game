@@ -219,7 +219,9 @@ function PoolRules.settle(pool: Pool, maxStep: number, maxMoves: number, chunk: 
 	local n = cells * cells
 	local made = 0
 	local moved = true
-	while moved and made < maxMoves do
+	local passes = 0
+	while moved and made < maxMoves and passes < 60 do
+		passes += 1
 		moved = false
 		for k = 0, n - 1 do
 			-- ordem embaralhada, para não escorrer sempre para o mesmo lado

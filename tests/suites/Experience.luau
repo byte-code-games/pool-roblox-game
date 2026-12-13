@@ -61,8 +61,8 @@ return function(test: (string, () -> ()) -> ())
 		-- fase 1: 8000 itens / 784 células Quadrada 28 = 11 camadas x 1,35 = 14,85 studs
 		assert(R.phaseDepth(1) > 10 and R.phaseDepth(1) < 20, "fase 1: " .. R.phaseDepth(1))
 		assert(R.phaseDepth(4) > 40, "fase 4: " .. R.phaseDepth(4))
-		assert(R.phaseDepth(9) <= 80, "fase 9: " .. R.phaseDepth(9))
-		assert(R.phaseDepth(24) <= 80, "fase 24: " .. R.phaseDepth(24))
+		assert(R.phaseDepth(9) <= 96, "fase 9: " .. R.phaseDepth(9))
+		assert(R.phaseDepth(24) <= 96, "fase 24: " .. R.phaseDepth(24))
 	end)
 
 	test("voltar só teleporta quem está longe", function()

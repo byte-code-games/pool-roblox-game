@@ -29,7 +29,7 @@ return function(test: (string, () -> ()) -> ())
 			end
 			assert(sum == total, phase .. ": soma " .. sum .. " != " .. total)
 			assert(pool.unit == nil, "a lógica não pode ter unit")
-			assert(R.phaseDepth(phase, 0) <= 80, phase .. ": profundidade " .. R.phaseDepth(phase, 0))
+			assert(R.phaseDepth(phase, 0) <= 96, phase .. ": profundidade " .. R.phaseDepth(phase, 0))
 			-- o desenho quantiza, mas só no cliente: a profundidade visual cabe no tier
 			assert(R.renderUnit(phase, 0) >= 1)
 		end
