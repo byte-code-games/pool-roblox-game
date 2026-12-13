@@ -56,7 +56,7 @@ local theme: any = nil
 local origin = Vector3.zero -- centro da piscina, na altura do fundo
 local myPlot: number? = nil
 local built = ""
-type OtherItem = { part: BasePart, x: number, z: number, dy: number, rotation: CFrame }
+type OtherItem = { part: BasePart, x: number, z: number, dy: number, rotation: CFrame, sunk: boolean }
 type OtherFiller = { part: BasePart, x: number, z: number }
 type OtherPool = {
 	ownerId: number,
@@ -443,6 +443,18 @@ local GRAVITY = 75
 -- Quem anda no meio empurra os itens de cima: eles ganham velocidade de
 -- verdade, quicam, colidem entre si e rolam de volta para o lugar.
 local function pushNearPlayer()
+	-- teto de corpos: além disso, quem já está em física continua e o resto
+	-- espera assentarem (a física visível não muda, o custo fica limitado)
+	local bodyCount = 0
+	for _ in pushed do
+		bodyCount += 1
+	end
+	for _ in rolling do
+		bodyCount += 1
+	end
+	if bodyCount > 110 then
+		return
+	end
 	local character = localPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root or #supports == 0 or not theme then
@@ -512,11 +524,17 @@ local function pushNearPlayer()
 	end
 end
 
+local pushClock = 0
 local function animatePhysics(dt: number)
 	if not theme then
 		return
 	end
-	pushNearPlayer()
+	-- procurar quem empurrar a 30Hz basta; a integração segue todo frame
+	pushClock += dt
+	if pushClock >= 1 / 30 then
+		pushClock = 0
+		pushNearPlayer()
+	end
 	local bodies: { { item: BasePart, body: Body, rolling: boolean } } = {}
 	for item, body in rolling do
 		table.insert(bodies, { item = item, body = body, rolling = true })
@@ -711,7 +729,7 @@ local function buildOtherItems(pool: OtherPool, info: any, plot: any)
 	end
 end
 
-local function placeOther(pool: OtherPool)
+local function placeOther(pool: OtherPool, force: boolean?)
 	-- apoio invisível no nível da superfície: dá para andar na piscina do
 	-- amigo sem atravessar, e ele afunda junto com o nível
 	pool.block.Transparency = 1
@@ -748,9 +766,11 @@ local function placeOther(pool: OtherPool)
 		if body then
 			-- em física: o lugar de descanso afunda junto com a superfície
 			body.rest = Vector3.new(item.x, pool.surfaceY + item.dy - sink, item.z)
-		else
+		elseif force or sink > 0 or item.sunk then
+			-- parado e fora da cratera não redesenha: é o que pesava (v0.17.10)
 			item.part:PivotTo(CFrame.new(item.x + pullX, pool.surfaceY + item.dy - sink, item.z + pullZ) * item.rotation)
 		end
+		item.sunk = sink > 0
 	end
 end
 
@@ -762,9 +782,9 @@ local function animateOthers(dt: number)
 			-- segue o nível real sem atraso perceptível
 			pool.surfaceY += math.clamp(gap * math.min(1, dt * 4), -dt * 14, dt * 14)
 		end
-		-- redesenha todo frame: a cratera acompanha o dono sugando
+		-- cratera acompanha o dono; o resto só redesenha se a superfície desceu
 		if #pool.items > 0 then
-			placeOther(pool)
+			placeOther(pool, math.abs(gap) > 0.005)
 		end
 	end
 end
@@ -805,7 +825,7 @@ local function onPools(list: { any })
 					table.clear(pool.fillers)
 				end
 			end
-			placeOther(pool)
+			placeOther(pool, true)
 		end
 	end
 	for index, pool in otherPools do
